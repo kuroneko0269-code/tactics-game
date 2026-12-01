@@ -174,7 +174,7 @@ export const TEXT = {
     textSize: '文字の大きさ',
     textSizes: { small: '小', medium: '中', large: '大' },
     puppetKind: '人形',
-    puppetKinds: { kaykit: 'KayKit', current: '今の人形' },
+    puppetKinds: { kaykit: 'KayKit', quaternius: '細身', current: '今の人形' },
     choiceLabel: (group: string, choice: string) => `${group}: ${choice}`,
     close: '閉じる',
   },

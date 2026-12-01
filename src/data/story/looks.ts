@@ -83,6 +83,70 @@ export interface LookDefinition {
    * KayKit の人形を見せている場面（序章の場面4）でだけ、人形を写した顔の代わりに使う
    */
   readonly picture?: string;
+  /**
+   * 細身の人形（Quaternius の素材の頭・衣装・動きに、骨の長さと大きさの調整を入れた体。人形の工房 その4。src/render/quaternius.ts）。
+   * 書いた人物だけが、設定の「人形：細身」でこの体になる
+   */
+  readonly quat?: QuatLook;
+}
+
+/** 細身の人形の体つき（骨ごとの倍率。1 で素材のまま。docs/QUATERNIUS.md） */
+export interface QuatBody {
+  /** 頭の大きさ（首の付け根から） */
+  readonly head: number;
+  /** 首の長さ・太さ */
+  readonly neck?: number;
+  readonly neckWidth?: number;
+  /** 胴の長さ・横幅・前後の厚み */
+  readonly torso?: number;
+  readonly torsoWidth?: number;
+  readonly torsoDepth?: number;
+  /** 肩（鎖骨）の横幅 */
+  readonly shoulders?: number;
+  /** 腕と脚の長さ */
+  readonly arms?: number;
+  readonly legs?: number;
+  /** 腕と脚の太さ（脚だけ別にする時は legWidth） */
+  readonly limbWidth?: number;
+  readonly legWidth?: number;
+  /** 手と足の大きさ */
+  readonly hands?: number;
+  readonly feet?: number;
+}
+
+/** 色の塗り替えの規則（色の画像の画素を HSV で見て、当てはまる範囲を to の色にする。明るさの濃淡は残す） */
+export interface QuatRecolor {
+  /** 色相の範囲（度。0〜360。[300, 30] のように回り込んでよい） */
+  readonly hue?: readonly [number, number];
+  /** 彩度・明るさの範囲（0〜1） */
+  readonly sat?: readonly [number, number];
+  readonly val?: readonly [number, number];
+  readonly to: number;
+}
+
+export interface QuatLook {
+  readonly sex: 'm' | 'f';
+  /** 衣装（ranger 野伏・peasant 農民） */
+  readonly outfit: 'ranger' | 'peasant';
+  /** 外す衣装の部品（部品の名前に含まれる文字。例: 'Head_Hood'） */
+  readonly drop?: readonly string[];
+  /** 髪（Hair_SimpleParted など。省くと髪なし） */
+  readonly hair?: string;
+  /** 眉（Eyebrows_Regular など。省くと頭に付いた眉） */
+  readonly brows?: string;
+  readonly eyes?: boolean;
+  /** 体つき（省くと素材のまま） */
+  readonly body?: QuatBody;
+  /** 背丈の倍率と、背丈の基準（省くと、人形の背丈をマスの上の高さに合わせる） */
+  readonly height?: number;
+  readonly refHeight?: number;
+  /** 肌・髪の色（素材の色を、この色に塗り替える） */
+  readonly skin?: number;
+  readonly hairColor?: number;
+  /** 衣装・肌・髪の色の塗り替え */
+  readonly recolor?: readonly QuatRecolor[];
+  readonly skinRecolor?: readonly QuatRecolor[];
+  readonly hairRecolor?: readonly QuatRecolor[];
 }
 
 /** KayKit の土台の体（素材の5人のうち、服の形が違う3人の体。docs/KAYKIT.md） */
@@ -347,6 +411,26 @@ const TEAM_UNIFORM = {
   emblem: 'chest',
 } as const;
 
+/**
+ * トウマの細身の人形（人形の工房 その4。往復の途中の仮の値。体つきは案 B「約4頭身」）。
+ * 衣装は野伏（フードと肩当てを外す）、色は立ち絵から拾った色（docs/KAYKIT.md の 14 章）
+ */
+const TOUMA_QUAT: QuatLook = {
+  sex: 'm',
+  outfit: 'ranger',
+  drop: ['Head_Hood', 'Acc_Pauldron'],
+  hair: 'Hair_SimpleParted',
+  skin: 0xecd0bb,
+  hairColor: 0x2e2c30,
+  recolor: [
+    { hue: [70, 170], val: [0, 0.22], to: 0x2c3142 },
+    { hue: [70, 170], val: [0.22, 1], to: 0x444a5e },
+    { hue: [15, 55], sat: [0.35, 1], to: 0x5e493c },
+    { hue: [0, 360], sat: [0, 0.25], val: [0.35, 1], to: 0xb3afad },
+  ],
+  body: { torsoWidth: 0.86, torsoDepth: 0.84, shoulders: 0.9, limbWidth: 0.82, neckWidth: 0.85, head: 1.76, neck: 0.55, torso: 0.78, arms: 0.8, legs: 0.68, hands: 0.95, feet: 0.92 },
+};
+
 export const LOOKS: Readonly<Record<string, LookDefinition>> = {
   // ---- 隊（操作する仲間） ----
   /** トウマ: 二十歳前後、中背の細身、黒の短髪、時守の濃紺の外套。革の肩当てと手袋、長靴、腰の剣。下ろした頭巾。差し色は襟の鈍い青緑 */
@@ -367,6 +451,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
     hood: 'down',
     pouch: true,
     kaykit: TOUMA_KAYKIT,
+    quat: TOUMA_QUAT,
   },
   /** ゴード: 大柄、茶の短髪、鈍い赤。鉄の肩当て。背に真鍮の測り棒 */
   gord: {

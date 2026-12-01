@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>人形の工房 その4</title>
+    <style>
+      body { margin: 0; background: #1b1b20; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="out"></canvas>
+    <script type="module">
+      // 人形の工房 その4: 体つきの案を並べて撮る、開発用サーバーだけで開くページ（scripts/body-workshop.mjs）。
+      // ?round=往復 &kind=views（立ち絵と5つを、正面・斜め前・横で）| small（場面4のスマホの大きさ）| motion（A・B・C の歩く途中と座った所）
+      import * as THREE from 'three';
+      import { createQuatPuppet, loadQuaternius } from '/src/render/quaternius.ts';
+      import { createKayKitPuppet, loadKayKit } from '/src/render/kaykit.ts';
+      import { LOOKS } from '/src/data/story/looks.ts';
+      import { VARIANTS, RAW } from '/scripts/body-workshop-variants.js';
+
+      const q = new URLSearchParams(location.search);
+      const kind = q.get('kind') ?? 'views';
+      const round = q.get('round') ?? '1';
+      const who = q.get('who') ?? 'touma';
+      const variants = VARIANTS[round];
+      const base = LOOKS[who];
+      await Promise.all([loadQuaternius(), loadKayKit()]);
+
+      const entries = [
+        ...variants.map((v) => ({ name: v.name, make: () => createQuatPuppet({ ...base, quat: v.quat }) })),
+        ...(kind === 'motion' ? [] : [
+          { name: '比べる相手1 今の KayKit', make: () => createKayKitPuppet(base) },
+          { name: '比べる相手2 素材のまま', make: () => createQuatPuppet({ ...base, quat: RAW }) },
+        ]),
+      ];
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const scene = new THREE.Scene();
+      const hemi = new THREE.HemisphereLight(0xe8ecff, 0x6a5a4a, 1.6);
+      const sun = new THREE.DirectionalLight(0xfff0dc, 2.2);
+      sun.position.set(1.2, 2.5, 4);
+      scene.add(hemi, sun);
+      const out = document.getElementById('out');
+      const ctx = out.getContext('2d');
+      const label = (text, x, y, size = 16, color = '#e8e2d0') => {
+        ctx.font = `bold ${size}px sans-serif`;
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+      };
+      const settle = (p, t0 = 1.2) => {
+        for (let t = 0; t < t0; t += 1 / 30) p.update(t);
+        p.group.updateMatrixWorld(true);
+      };
+
+      if (kind === 'views') {
+        // 列: 立ち絵・A・B・C・KayKit・素材。行: 正面・斜め前・横。人形は正射影で、同じ高さ（マスの上の 0.9）にそろえて映す
+        const CW = 230, CH = 330, HEAD = 56, LW = 56;
+        const views = [['正面', 0], ['斜め前', 0.75], ['横', Math.PI / 2]];
+        const cols = entries.length + 1;
+        out.width = LW + cols * CW;
+        out.height = HEAD + views.length * CH;
+        ctx.fillStyle = '#16161a';
+        ctx.fillRect(0, 0, out.width, out.height);
+        renderer.setPixelRatio(1);
+        renderer.setSize(CW, CH);
+        scene.background = new THREE.Color(0x24242b);
+        // 立ち絵（左端。1行目に大きく）
+        const img = new Image();
+        img.src = `/art/characters/${who}.png`;
+        await img.decode();
+        const ih = views.length * CH - 20;
+        const iw = (img.width / img.height) * ih;
+        const crop = Math.min(img.width, (CW / ih) * img.height);
+        ctx.drawImage(img, (img.width - crop) / 2, 0, crop, img.height, LW, HEAD + 10, CW, ih);
+        label('トウマの立ち絵', LW + 8, 24, 17);
+        const zoom = q.get('zoom') === 'head';
+        const half = zoom ? 0.16 : 0.56;
+        const cam = new THREE.OrthographicCamera((-half * CW) / CH, (half * CW) / CH, half, -half, 0.01, 50);
+        for (const [ci, e] of entries.entries()) {
+          const x = LW + (ci + 1) * CW;
+          const parts = e.name.split(' ');
+          label(parts[0], x + 8, 22, 17, '#ffe9a8');
+          label(parts.slice(1).join(' '), x + 8, 44, 14);
+          for (const [ri, [vname, yaw]] of views.entries()) {
+            const p = e.make();
+            p.setYaw(yaw);
+            scene.add(p.group);
+            settle(p);
+            const cy = zoom ? new THREE.Box3().setFromObject(p.group).max.y - 0.13 : 0.47;
+            cam.position.set(0, cy, 10);
+            cam.lookAt(0, cy, 0);
+            renderer.render(scene, cam);
+            ctx.drawImage(renderer.domElement, x, HEAD + ri * CH, CW, CH);
+            scene.remove(p.group);
+            if (ci === 0) {
+              ctx.save();
+              ctx.translate(30, HEAD + ri * CH + CH / 2 + 20);
+              ctx.rotate(-Math.PI / 2);
+              label(vname, 0, 0, 18);
+              ctx.restore();
+            }
+            if (ri === views.length - 1 && p.info) label(`${p.info.headsTall.toFixed(1)} 頭身`, x + 8, HEAD + (ri + 1) * CH - 10, 14, '#c8c0aa');
+          }
+        }
+      } else if (kind === 'small') {
+        // 場面4の夕食の光で、スマホ縦向きに映る大きさ（背丈およそ 130 px。画素の密度 3 で撮る）
+        const CW = 120, CH = 175, FOOT = 40;
+        const { TIMES_OF_DAY } = await import('/src/data/lighting.ts');
+        const { applyLighting } = await import('/src/render/lighting.ts');
+        applyLighting(scene, { hemi, sun }, TIMES_OF_DAY['夕方'], undefined, 0.7);
+        const lamp = new THREE.PointLight(0xffb070, 2.2, 6, 1.4);
+        lamp.position.set(1.2, 1.4, 1.6);
+        scene.add(lamp);
+        scene.background = new THREE.Color(0x5a4636);
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: 0x7a5a40 }));
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+        const dpr = window.devicePixelRatio;
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(CW, CH);
+        out.width = entries.length * CW * dpr;
+        out.height = (CH + FOOT) * dpr;
+        out.style.width = `${entries.length * CW}px`;
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = '#1b1b20';
+        ctx.fillRect(0, 0, entries.length * CW, CH + FOOT);
+        const camera = new THREE.PerspectiveCamera(20, CW / CH, 0.05, 100);
+        const el = THREE.MathUtils.degToRad(35);
+        camera.position.set(0, 0.42 + Math.sin(el) * 3.3, Math.cos(el) * 3.3);
+        camera.lookAt(0, 0.42, 0);
+        for (const [i, e] of entries.entries()) {
+          const p = e.make();
+          p.setYaw(0.5);
+          scene.add(p.group);
+          settle(p);
+          renderer.render(scene, camera);
+          ctx.drawImage(renderer.domElement, i * CW, 0, CW, CH);
+          scene.remove(p.group);
+          ctx.textAlign = 'center';
+          const parts = e.name.split(' ');
+          label(parts[0], i * CW + CW / 2, CH + 16, 12, '#ffe9a8');
+          label(parts.slice(1).join(' ').replace('比べる相手', ''), i * CW + CW / 2, CH + 32, 10);
+        }
+      } else if (kind === 'motion') {
+        // A・B・C の、歩く途中（2こま）と座った所（腰掛ける物は、低い箱で見せる）
+        const CW = 230, CH = 300, HEAD = 40;
+        const frames = [['歩く途中1', { walk: 0.12 }], ['歩く途中2', { walk: 0.4 }], ['座る', { sit: true }], ['座る（横）', { sit: true, yaw: Math.PI / 2 }]];
+        out.width = frames.length * CW;
+        out.height = entries.length * (CH + HEAD);
+        ctx.fillStyle = '#16161a';
+        ctx.fillRect(0, 0, out.width, out.height);
+        renderer.setPixelRatio(1);
+        renderer.setSize(CW, CH);
+        scene.background = new THREE.Color(0x24242b);
+        const stool = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.25), new THREE.MeshLambertMaterial({ color: 0x6a5040 }));
+        const camera = new THREE.PerspectiveCamera(22, CW / CH, 0.05, 100);
+        camera.position.set(0, 0.75, 2.6);
+        camera.lookAt(0, 0.42, 0);
+        for (const [ri, e] of entries.entries()) {
+          const y = ri * (CH + HEAD);
+          label(e.name, 8, y + 28, 18, '#ffe9a8');
+          for (const [ci, [fname, f]] of frames.entries()) {
+            const p = e.make();
+            p.setYaw(f.yaw ?? 0.6);
+            if (f.sit) {
+              p.setPose({ sit: 1 });
+              scene.add(stool);
+            }
+            scene.add(p.group);
+            if (f.walk !== undefined) p.freezeWalk(f.walk);
+            settle(p, 1.5);
+            if (f.sit) {
+              // 腰掛ける高さに箱を置く（腰の骨の高さから見積もる）
+              const box = new THREE.Box3().setFromObject(p.group);
+              stool.position.set(0, 0.1, -0.08);
+              stool.scale.y = 1;
+              void box;
+            }
+            renderer.render(scene, camera);
+            ctx.drawImage(renderer.domElement, ci * CW, y + HEAD, CW, CH);
+            label(fname, ci * CW + 8, y + HEAD + CH - 10, 14);
+            scene.remove(p.group);
+            scene.remove(stool);
+          }
+        }
+      }
+      window.done = true;
+    </script>
+  </body>
+</html>

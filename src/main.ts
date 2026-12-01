@@ -168,6 +168,8 @@ function main(): void {
    * （題名の画面の表示を遅くしないため。動きの仕組みは three.js の大きな部分なので、最初のファイルに入れない）
    */
   let kaykit: typeof import('./render/kaykit') | undefined;
+  /** 細身の人形（人形の工房 その4。Quaternius の素材）の仕組み。設定の「人形：細身」の時だけ、場面4に入る時に読み込む */
+  let quat: typeof import('./render/quaternius') | undefined;
   /** 顔の絵の URL（public/portraits/） */
   const portraitUrl = (id: string) => `${import.meta.env.BASE_URL}portraits/${id}.webp`;
   /** 読み込めた顔の絵 */
@@ -181,6 +183,12 @@ function main(): void {
     const pictures = [...new Set(Object.values(LOOKS).flatMap((l) => (l.kaykit && l.picture ? [l.picture] : [])))];
     const [ok] = await Promise.all([
       m.loadKayKit(),
+      // 細身の人形: 見た目（quat）のある人物だけ。ほかの人物は KayKit のまま
+      settings.puppetKind === 'quaternius'
+        ? import('./render/quaternius').then(async (qm) => {
+            if (await qm.loadQuaternius()) quat = qm;
+          })
+        : Promise.resolve(),
       ...pictures.map(async (id) => {
         const img = new Image();
         img.src = portraitUrl(id);
@@ -196,12 +204,17 @@ function main(): void {
   };
   /** KayKit の人形を試す場面（序章の場面4）を見せている間 */
   let kaykitScene = false;
-  /** KayKit の素材の読み込みを一度試したか（失敗した時に、同じ場面で何度も試さない） */
-  let kaykitLoadTried = false;
+  /** 人形の素材の読み込みを、設定の人形ごとに一度試したか（失敗した時に、同じ場面で何度も試さない） */
+  const kaykitLoadTried = new Set<string>();
   /** 人形を KayKit で作るか（試しの場面で、設定が「KayKit」で、素材を読み込み済みの時だけ） */
-  const kaykitOn = () => kaykitScene && settings.puppetKind === 'kaykit' && kaykit !== undefined;
+  const kaykitOn = () => kaykitScene && settings.puppetKind !== 'current' && kaykit !== undefined;
   /** 人形の作り方: KayKit の見た目がある人物は KayKit の人形、ほかは今の人形 */
-  const makePuppet = (look: PuppetLook) => (kaykitOn() && look.kaykit && kaykit ? kaykit.createKayKitPuppet(look) : createPuppet(look));
+  const makePuppet = (look: PuppetLook) =>
+    kaykitOn() && settings.puppetKind === 'quaternius' && look.quat && quat
+      ? quat.createQuatPuppet(look)
+      : kaykitOn() && look.kaykit && kaykit
+        ? kaykit.createKayKitPuppet(look)
+        : createPuppet(look);
   /** 確認用の機能の印と「勝ったことにする」（設定で入にした時だけ） */
   const checkBadge = createCheckBadge(document.getElementById('app') ?? document.body);
   checkBadge.setEnabled(settings.checkTools);
@@ -1613,10 +1626,11 @@ function main(): void {
       kaykitScene = trial;
       portrait.clear();
     }
-    if (trial && settings.puppetKind === 'kaykit' && !kaykit && !kaykitLoadTried) {
+    if (trial && settings.puppetKind !== 'current' && (!kaykit || (settings.puppetKind === 'quaternius' && !quat)) && !kaykitLoadTried.has(settings.puppetKind)) {
       // 読み込めなかった時（通信の失敗など）は、今の人形で続ける
+      const kind = settings.puppetKind;
       void loadKaykit().finally(() => {
-        kaykitLoadTried = true;
+        kaykitLoadTried.add(kind);
         portrait.clear();
         runScene(bookId, true);
       });

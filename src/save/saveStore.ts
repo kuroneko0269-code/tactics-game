@@ -150,7 +150,7 @@ export interface GameSettings {
 
 export const TEXT_SIZES = ['small', 'medium', 'large'] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
-export const PUPPET_KINDS = ['kaykit', 'current'] as const;
+export const PUPPET_KINDS = ['kaykit', 'quaternius', 'current'] as const;
 export type PuppetKind = (typeof PUPPET_KINDS)[number];
 
 export const DEFAULT_SETTINGS: GameSettings = {
