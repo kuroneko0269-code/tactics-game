@@ -25,8 +25,8 @@
       const who = q.get('who') ?? 'touma';
       const kind = q.get('kind') ?? 'views';
       const round = q.get('round') ?? '1';
-      const NAMES = { touma: 'トウマ' };
-      const BASE = { touma: TOUMA_DOLL };
+      const NAMES = { touma: 'トウマ', yuna: 'ユナ', mother: '母', father: '父' };
+      const BASE = { touma: TOUMA_DOLL, yuna: LOOKS.yuna.doll, mother: LOOKS.mother.doll, father: LOOKS.father.doll };
       const variants = VARIANTS[who][round];
       const dollOf = (vr, extra = {}) => {
         const b = BASE[who];

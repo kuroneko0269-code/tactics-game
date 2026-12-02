@@ -40,4 +40,8 @@ export const VARIANTS = {
     // 往復4以降は looks.ts の値の直し（髪・目・肩の縁・立ち姿）。写真は往復3と同じ案で撮る
     3: [{ name: 'B2', note: '決定', doll: { body: { heads: 4, girth: 1.22, depth: 1.18, armWidth: 1.3, legWidth: 1.25, shoulders: 1.06, neckWidth: 1.15, hand: 1.05 } } }],
   },
+  // ユナ・母・父（トウマの作り方で作る。looks.ts の doll の値をそのまま撮る）
+  yuna: { 1: [{ name: 'A', note: '初めの案', doll: {} }] },
+  mother: { 1: [{ name: 'A', note: '初めの案', doll: {} }] },
+  father: { 1: [{ name: 'A', note: '初めの案', doll: {} }] },
 };

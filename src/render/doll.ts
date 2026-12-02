@@ -526,13 +526,15 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     add(roundCone(a, c, ra, rb), k, a.clone().add(c).multiplyScalar(0.5), a.distanceTo(c) / 2 + Math.max(ra, rb), bones, group);
   const T = F.shY - F.hipY;
   // 腰（骨盤）と尻
-  ell(v(0, F.hipY + 0.06 * T, -0.005 * u), v(0.13 * u * W, 0.108 * u, 0.088 * u * D), 0.05 * u, one(I.hips), I.hips);
-  for (const sx of [1, -1]) ell(v(sx * 0.055 * u * W, F.hipY + 0.01 * u, -0.042 * u * D), v(0.07 * u * W, 0.075 * u, 0.06 * u * D), 0.04 * u, one(I.hips), I.hips);
+  const WH = W * (b.hips ?? 1);
+  const WC = W * (b.chest ?? 1);
+  ell(v(0, F.hipY + 0.06 * T, -0.005 * u), v(0.13 * u * WH, 0.108 * u, 0.088 * u * D), 0.05 * u, one(I.hips), I.hips);
+  for (const sx of [1, -1]) ell(v(sx * 0.055 * u * WH, F.hipY + 0.01 * u, -0.036 * u * D), v(0.066 * u * WH, 0.07 * u, 0.054 * u * D), 0.04 * u, one(I.hips), I.hips);
   // くびれ（前後に薄く、横に少し広い）
-  ell(v(0, F.spineY, 0.002 * u), v(0.108 * u * W, 0.13 * u, 0.076 * u * D), 0.07 * u, along(v(0, F.hipY, 0), v(0, F.chestY, 0), I.hips, I.chest, 0.15, 0.85), I.spine);
+  ell(v(0, F.spineY, 0.002 * u), v(0.108 * u * lerp(WH, WC, 0.5) * (b.waist ?? 1), 0.13 * u, 0.076 * u * D * Math.sqrt(b.waist ?? 1)), 0.07 * u, along(v(0, F.hipY, 0), v(0, F.chestY, 0), I.hips, I.chest, 0.15, 0.85), I.spine);
   // 胸（肋骨。上が広く、前に少し張る）と、胸の筋肉の膨らみ
-  ell(v(0, F.chestY + 0.015 * u, 0.006 * u), v(0.142 * u * W, 0.14 * u, 0.09 * u * D), 0.06 * u, one(I.chest), I.chest);
-  for (const sx of [1, -1]) ell(v(sx * 0.062 * u * W, F.chestY + 0.04 * u, 0.048 * u * D), v(0.068 * u, 0.05 * u, 0.042 * u * D), 0.035 * u, one(I.chest), I.chest);
+  ell(v(0, F.chestY + 0.015 * u, 0.006 * u), v(0.142 * u * WC, 0.14 * u, 0.09 * u * D), 0.06 * u, one(I.chest), I.chest);
+  for (const sx of [1, -1]) ell(v(sx * 0.062 * u * WC, F.chestY + 0.04 * u, 0.048 * u * D), v(0.068 * u, 0.05 * u, 0.042 * u * D), 0.035 * u, one(I.chest), I.chest);
   // 肩の線（鎖骨と僧帽筋。首の付け根から肩へ下がる）
   for (const [sx, sh] of [
     [1, J.shL],
@@ -586,9 +588,12 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
   ];
   for (const l of legs) {
     const top = l.hip.clone().add(v(l.sx * 0.008 * u, 0.02 * u, 0));
-    cone(top, l.kn, 0.078 * LW, 0.05 * LW, 0.045 * u, along(top.clone().add(v(0, 0.08 * u, 0)), l.kn, I.hips, l.ul, 0, 0.3), l.ul);
+    const TW = LW * (b.trousers ?? 1);
+    cone(top, l.kn, 0.078 * TW, 0.05 * TW, 0.045 * u, along(top.clone().add(v(0, 0.08 * u, 0)), l.kn, I.hips, l.ul, 0, 0.3), l.ul);
     // 腿の前の膨らみ
-    ell(l.hip.clone().lerp(l.kn, 0.42).add(v(0, 0, 0.012 * u)), v(0.058 * LW, 0.14 * u, 0.06 * LW), 0.04 * u, one(l.ul), l.ul);
+    ell(l.hip.clone().lerp(l.kn, 0.42).add(v(0, 0, 0.012 * u)), v(0.058 * TW, 0.14 * u, 0.06 * TW), 0.04 * u, one(l.ul), l.ul);
+    // ふくらんだズボンのすそ（膝の下に、ゆるく垂れた布の膨らみ）
+    if ((b.trousers ?? 1) > 1.05) ell(l.kn.clone().lerp(l.an, 0.05), v(0.056 * TW, 0.08 * u, 0.058 * TW), 0.04 * u, along(l.hip, l.an, l.ul, l.ll, 0.5, 0.65), l.ll);
     cone(l.kn, l.an, 0.049 * LW, 0.032 * LW, 0.02 * u, one(l.ll), l.ll);
     // ふくらはぎ（後ろに膨らむ）
     ell(l.kn.clone().lerp(l.an, 0.3).add(v(0, 0, -0.012 * u)), v(0.048 * LW, 0.11 * u, 0.052 * LW), 0.035 * u, one(l.ll), l.ll);
@@ -644,7 +649,14 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     eye: tone(look.eye ?? 0x2a211c),
     mouth: tone(0xb07a6a),
     capeUnder: tone(look.capelet?.color ?? look.shirt ?? look.skin).multiplyScalar(0.78),
+    legGap: tone(look.legs?.wraps ?? look.skin),
+    lash: tone(look.eye ?? 0x2a211c).multiplyScalar(0.6),
+    brow: tone(look.hair.color).multiplyScalar(0.85),
+    blush: tone(look.skin).lerp(tone(0xe08a80), 0.35),
+    vCollar: tone(look.vCollar ?? look.shirt),
   };
+  const legBoot = look.legs?.bootTop ?? -0.08;
+  const legPantsEnd = look.legs?.pantsEnd ?? legBoot;
   const bodyColor = (p: THREE.Vector3, w: readonly (readonly [number, number])[]): THREE.Color => {
     const wOf = (...ids: number[]) => w.reduce((s, [i, x]) => s + (ids.includes(i) ? x : 0), 0);
     const tot = w.reduce((s, x) => s + x[1], 0) || 1;
@@ -658,18 +670,35 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     // 肩より上は首の回りだけ肌（肩の上の盛り上がりは服の色。肩掛けの縁から覗いても肌の点に見えないように）
     if (head > 0.55 || (p.y > F.shTop + 0.005 * u && Math.hypot(p.x, p.z) < 0.075 * u * (look.body.neckWidth ?? 1))) return C.skin;
     if (hand > 0.5) return C.gloves;
-    // 前腕の手首寄り（手袋）
     for (const a of arms) {
+      if (Math.sign(p.x) !== a.sx) continue;
       const t = segT(p, a.el, a.wr);
       const dd = p.distanceTo(a.el.clone().lerp(a.wr, t));
-      if (dd < 0.06 * u && t > 0.5 && Math.sign(p.x) === a.sx) return C.gloves;
+      // 袖をまくった腕: 肘の少し下から先は肌
+      if (look.sleeves === 'rolled' && dd < 0.075 * u && t > 0.06 && t > 0) {
+        const raw = p.clone().sub(a.el).dot(a.wr.clone().sub(a.el)) / a.wr.distanceToSquared(a.el);
+        if (raw > 0.3) return look.gloves !== undefined && t > 0.5 ? C.gloves : C.skin;
+      }
+      // 前腕の手首寄り（手袋）
+      if (look.gloves !== undefined && dd < 0.06 * u && t > 0.5) return C.gloves;
     }
-    // 脚: 膝の少し上から下は長靴
+    // 脚: 膝 0 から足首 1 までの割合で、ズボン・肌（か巻き布）・長靴に塗り分ける
     for (const l of legs) {
       if (Math.sign(p.x) !== l.sx && Math.abs(p.x) > 0.01) continue;
-      if (p.y < l.kn.y + 0.03 * u && wOf(l.ll, l.ft, l.tb, l.ul) / tot > 0.5) return C.boots;
+      if (wOf(l.ll, l.ft, l.tb, l.ul) / tot <= 0.5) continue;
+      const f = (l.kn.y - p.y) / (l.kn.y - l.an.y);
+      if (f >= legBoot) return C.boots;
+      if (f >= legPantsEnd) return C.legGap;
     }
     if (p.y < F.hipY + 0.06 * u) return C.pants;
+    // 着物の合わせ（V の襟）: 首の前に、縁の色の2本の線と、その内の肌
+    if (look.vCollar !== undefined && p.z > 0 && p.y > F.shY - 0.13 * u) {
+      const k = Math.min(1, (p.y - (F.shY - 0.13 * u)) / (0.18 * u));
+      const x0 = k * 0.075 * u;
+      const ax = Math.abs(p.x);
+      if (Math.abs(ax - x0) < 0.014 * u) return C.vCollar;
+      if (ax < x0) return C.skin;
+    }
     // 肩掛けに隠れる所（肩の上と、前の開き以外）は、肩掛けと同じ色（布の隙間から上着の色が覗いて、白いぎざぎざに見えないように）
     if (look.capelet && p.y > F.shY - 0.05 * u && Math.abs(Math.atan2(p.x, p.z)) > 1.0) return C.capeUnder!;
     return C.shirt;
@@ -730,18 +759,45 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
       return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)];
     });
   const eyeY = F.chinY + 0.4 * hh;
+  const face = look.face ?? {};
+  const brow = face.brows ?? 1;
   for (const sx of [1, -1]) {
     const ex = sx * 0.145 * hh;
-    // 小さく横長の目（下の縁が少し丸い）と、上のまぶたの線
-    decal(ellipseShape(ex, eyeY, 0.05 * hh, 0.036 * hh, 16, 0), C.eye, 0.003 * u);
-    // 上のまぶたの線は、目の上の縁に細く載せ、目じりを少し上げる（重く垂れると眠そうに見えるため）
-    decal(ellipseShape(ex + sx * 0.006 * hh, eyeY + 0.034 * hh, 0.062 * hh, 0.007 * hh, 12, sx * 0.1), C.eye, 0.0035 * u);
-    decal(ellipseShape(ex + sx * 0.016 * hh, eyeY + 0.012 * hh, 0.012 * hh, 0.012 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
-    // 眉（細く、まっすぐ）
-    decal(ellipseShape(ex + sx * 0.008 * hh, eyeY + 0.105 * hh, 0.06 * hh, 0.0095 * hh, 12, sx * 0.08), C.hair, 0.003 * u);
+    if (face.eyes === 'large') {
+      // 大きく丸い目（瞳の色）・上のまぶたとまつ毛（目じりに短く跳ねる）・大きな光
+      decal(ellipseShape(ex, eyeY - 0.006 * hh, 0.056 * hh, 0.056 * hh, 18, 0), C.eye, 0.003 * u);
+      decal(ellipseShape(ex + sx * 0.006 * hh, eyeY + 0.046 * hh, 0.07 * hh, 0.01 * hh, 12, sx * 0.08), C.lash, 0.0035 * u);
+      decal(ellipseShape(ex + sx * 0.07 * hh, eyeY + 0.05 * hh, 0.018 * hh, 0.007 * hh, 8, sx * 0.6), C.lash, 0.0035 * u);
+      decal(ellipseShape(ex + sx * 0.02 * hh, eyeY + 0.014 * hh, 0.017 * hh, 0.017 * hh, 10, 0), tone(0xf4ece0), 0.0045 * u);
+      decal(ellipseShape(ex - sx * 0.018 * hh, eyeY - 0.026 * hh, 0.008 * hh, 0.008 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
+    } else if (face.eyes === 'soft') {
+      // 柔らかく細めた目（上の縁が丸く、下が平ら。ほほえむ目）
+      decal(ellipseShape(ex, eyeY, 0.05 * hh, 0.028 * hh, 16, 0), C.eye, 0.003 * u);
+      decal(ellipseShape(ex + sx * 0.004 * hh, eyeY + 0.026 * hh, 0.064 * hh, 0.009 * hh, 12, sx * -0.06), C.lash, 0.0035 * u);
+      decal(ellipseShape(ex + sx * 0.014 * hh, eyeY + 0.008 * hh, 0.01 * hh, 0.01 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
+    } else if (face.eyes === 'narrow') {
+      // 細く鋭い目（大人の男。上のまぶたは太め）
+      decal(ellipseShape(ex, eyeY, 0.05 * hh, 0.026 * hh, 16, 0), C.eye, 0.003 * u);
+      decal(ellipseShape(ex + sx * 0.006 * hh, eyeY + 0.026 * hh, 0.064 * hh, 0.01 * hh, 12, sx * 0.04), C.lash, 0.0035 * u);
+      decal(ellipseShape(ex + sx * 0.014 * hh, eyeY + 0.006 * hh, 0.009 * hh, 0.009 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
+    } else {
+      // 小さく横長の目（下の縁が少し丸い）と、上のまぶたの線
+      decal(ellipseShape(ex, eyeY, 0.05 * hh, 0.036 * hh, 16, 0), C.eye, 0.003 * u);
+      // 上のまぶたの線は、目の上の縁に細く載せ、目じりを少し上げる（重く垂れると眠そうに見えるため）
+      decal(ellipseShape(ex + sx * 0.006 * hh, eyeY + 0.034 * hh, 0.062 * hh, 0.007 * hh, 12, sx * 0.1), C.eye, 0.0035 * u);
+      decal(ellipseShape(ex + sx * 0.016 * hh, eyeY + 0.012 * hh, 0.012 * hh, 0.012 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
+    }
+    // 眉（細く、まっすぐ。太さは人物ごと）
+    const by = face.eyes === 'large' ? 0.125 : 0.105;
+    decal(ellipseShape(ex + sx * 0.008 * hh, eyeY + by * hh, 0.06 * hh, 0.0095 * hh * brow, 12, sx * 0.08), C.brow, 0.003 * u);
+    // 頬の赤み
+    if (face.blush) decal(ellipseShape(sx * 0.2 * hh, eyeY - 0.1 * hh, 0.05 * hh, 0.022 * hh, 14, 0), C.blush, 0.0025 * u);
   }
-  // 口（短い線）
-  decal(ellipseShape(0, F.chinY + 0.17 * hh, 0.032 * hh, 0.0055 * hh, 10, 0), C.mouth, 0.002 * u);
+  // 口（短い線。ほほえむ時は、両端を少し上げた2本の線）
+  const my = F.chinY + 0.17 * hh;
+  if (face.smile) {
+    for (const sx of [1, -1]) decal(ellipseShape(sx * 0.02 * hh, my + 0.003 * hh, 0.024 * hh, 0.0055 * hh, 10, sx * 0.28), C.mouth, 0.002 * u);
+  } else decal(ellipseShape(0, my, 0.032 * hh, 0.0055 * hh, 10, 0), C.mouth, 0.002 * u);
 
   // ---- 髪 ----
   hairParts(look, out, hc, hh, I.head, body);
@@ -784,34 +840,138 @@ function hairParts(look: DollLook, out: Builder, hc: THREE.Vector3, hh: number, 
     addP(ellipsoid(c, r, basis), k, c, Math.max(r.x, r.y, r.z));
   const lock = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, k: number) =>
     addP(roundCone(a, b, ra * hh, rb * hh), k * hh, a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2 + Math.max(ra, rb) * hh);
-  // 頭を覆う殻（頭蓋より一回り大きい。後ろの膨らみは控えめ）。生え際から下の顔の前と、首の前を引く
-  blob(at(0, 0.03, -0.03), v(0.45 * hh, 0.45 * hh, 0.46 * hh), 0.1 * hh);
-  blob(at(0, 0.1, -0.12), v(0.37 * hh, 0.31 * hh, 0.35 * hh), 0.14 * hh);
-  // 跳ねる毛先（てっぺんと後ろに、大きくゆるい塊を少しだけ。つなぎ目がくぼみに見えないよう、大きくなめらかにつなぐ）
-  lock(at(0.04, 0.34, -0.06), at(0.15, 0.46, -0.17), 0.14, 0.05, 0.15);
-  lock(at(-0.1, 0.32, -0.16), at(-0.2, 0.42, -0.32), 0.13, 0.05, 0.15);
-  lock(at(0.0, 0.2, -0.32), at(0.05, 0.18, -0.5), 0.14, 0.06, 0.15);
-  const faceCut = ellipsoid(at(0, -0.32, 0.44), v(0.36 * hh, 0.5 * hh, 0.42 * hh));
-  cap.cuts.push({ d: (x, y, z) => faceCut(x, y, z), k: 0.04 * hh });
-  const neckCut = (_x: number, y: number, z: number) => smax(y - (hc.y - 0.18 * hh), hc.z - 0.22 * hh - z, 0.05 * hh);
-  cap.cuts.push({ d: neckCut, k: 0.05 * hh });
-  target = locks;
-  // 横へ跳ねる毛先
-  lock(at(0.3, 0.2, 0.04), at(0.47, 0.12, -0.02), 0.13, 0.05, 0.12);
-  lock(at(-0.3, 0.22, 0.02), at(-0.48, 0.15, -0.06), 0.13, 0.05, 0.12);
-  // 前髪（額を覆う。分け目は右寄りで、房は左へ流れる。いちばん長い房は眉の上まで。見下ろすカメラで目が隠れない長さ）
-  lock(at(0.18, 0.36, 0.24), at(0.28, 0.1, 0.4), 0.11, 0.025, 0.06);
-  lock(at(0.06, 0.38, 0.27), at(0.04, 0.06, 0.45), 0.12, 0.025, 0.06);
-  lock(at(-0.06, 0.38, 0.27), at(-0.15, 0.03, 0.45), 0.12, 0.025, 0.06);
-  lock(at(-0.18, 0.36, 0.22), at(-0.3, 0.05, 0.4), 0.11, 0.025, 0.06);
-  // もみあげ（耳の前に下りる）
-  for (const sx of [1, -1]) lock(at(sx * 0.37, 0.1, 0.14), at(sx * 0.4, -0.24, 0.14), 0.09, 0.04, 0.08);
-  // 耳の上と後ろを覆う横の髪（耳の上半分にかかる。1つのなめらかな塊）
-  for (const sx of [1, -1]) blob(at(sx * 0.38, -0.04, -0.12), v(0.12 * hh, 0.22 * hh, 0.2 * hh), 0.1 * hh);
-  // えり足（後ろの下を1つの塊で覆い、うなじに2つのゆるい先を出す）
-  blob(at(0, -0.12, -0.32), v(0.33 * hh, 0.24 * hh, 0.15 * hh), 0.1 * hh);
-  lock(at(0.12, -0.15, -0.35), at(0.14, -0.4, -0.33), 0.11, 0.05, 0.1);
-  lock(at(-0.12, -0.15, -0.35), at(-0.13, -0.38, -0.32), 0.11, 0.05, 0.1);
+  const style = look.hair.style;
+  /** 小さな飾り（結い紐・髪留め）。髪とは別の色の、小さな形 */
+  const trinkets: { f: Field; color: THREE.Color }[] = [];
+  const trinket = (color: number) => {
+    const f = new Field();
+    trinkets.push({ f, color: tone(color) });
+    return f;
+  };
+  const faceCutOf = (top: number) => {
+    // 顔の前を引く玉（top は生え際の高さ。頭の中心から、頭の高さの割合で）
+    const ry = top + 0.32;
+    const fc = ellipsoid(at(0, -0.32, 0.44), v(0.36 * hh, ry * hh, 0.42 * hh));
+    cap.cuts.push({ d: (x, y, z) => fc(x, y, z), k: 0.04 * hh });
+  };
+  const neckCut = (lift = 0.18) => {
+    const d = (_x: number, y: number, z: number) => smax(y - (hc.y - lift * hh), hc.z - 0.22 * hh - z, 0.05 * hh);
+    cap.cuts.push({ d, k: 0.05 * hh });
+  };
+  if (style === 'yuna') {
+    // ユナ: 黒い髪。横へ流れる前髪（眉の上まで）、顔の横に下りる房、耳の後ろの低い位置で結んだ短い二つ結び。左の前髪の横に真鍮の髪留め
+    blob(at(0, 0.03, -0.03), v(0.45 * hh, 0.45 * hh, 0.46 * hh), 0.1 * hh);
+    blob(at(0, 0.08, -0.12), v(0.37 * hh, 0.31 * hh, 0.35 * hh), 0.14 * hh);
+    lock(at(0.02, 0.34, -0.1), at(0.1, 0.44, -0.24), 0.13, 0.05, 0.15);
+    faceCutOf(0.18);
+    neckCut(0.12);
+    target = locks;
+    lock(at(0.2, 0.36, 0.22), at(0.3, 0.1, 0.39), 0.11, 0.025, 0.06);
+    lock(at(0.06, 0.38, 0.27), at(0.02, 0.06, 0.45), 0.12, 0.025, 0.06);
+    lock(at(-0.06, 0.38, 0.27), at(-0.16, 0.05, 0.44), 0.12, 0.025, 0.06);
+    lock(at(-0.2, 0.36, 0.22), at(-0.32, 0.04, 0.38), 0.11, 0.025, 0.06);
+    // 顔の横に下りる房（あごの少し上まで）
+    for (const sx of [1, -1]) lock(at(sx * 0.36, 0.12, 0.16), at(sx * 0.38, -0.28, 0.2), 0.09, 0.03, 0.08);
+    for (const sx of [1, -1]) blob(at(sx * 0.37, -0.04, -0.12), v(0.12 * hh, 0.22 * hh, 0.2 * hh), 0.1 * hh);
+    blob(at(0, -0.1, -0.3), v(0.33 * hh, 0.22 * hh, 0.15 * hh), 0.1 * hh);
+    // 二つ結び（耳の後ろの低い所で結び、肩の外へ短く跳ねる）と結い紐
+    const ties = trinket(look.hair.accent ?? 0x5e4436);
+    for (const sx of [1, -1]) {
+      const tie = at(sx * 0.3, -0.36, -0.36);
+      lock(at(sx * 0.24, -0.2, -0.34), tie, 0.09, 0.07, 0.08);
+      lock(tie, at(sx * 0.4, -0.58, -0.34), 0.08, 0.035, 0.05);
+      lock(at(sx * 0.38, -0.52, -0.34), at(sx * 0.46, -0.66, -0.3), 0.045, 0.015, 0.04);
+      ties.add({ d: ellipsoid(tie, v(0.065 * hh, 0.05 * hh, 0.065 * hh)), k: 0, c: tie, r: 0.07 * hh, bones: one, group: headBone });
+    }
+    // 髪留め（左の前髪の横。平たい真鍮の輪）
+    const pin = trinket(0xb08a4a);
+    const pc = at(0.3, 0.3, 0.3);
+    const ring = (x: number, y: number, z: number) => {
+      const px = x - pc.x;
+      const py = y - pc.y;
+      const pz = z - pc.z;
+      const q = Math.hypot(px * 0.8 + pz * 0.6, py) - 0.055 * hh;
+      return Math.hypot(q, -px * 0.6 + pz * 0.8) - 0.018 * hh;
+    };
+    pin.add({ d: ring, k: 0, c: pc, r: 0.09 * hh, bones: one, group: headBone });
+  } else if (style === 'mother') {
+    // 母: 灰の混じった茶の髪。額を見せて後ろへ流し、うなじの横に大きなまとめ髪。右の額の横にほつれ毛
+    blob(at(0, 0.04, -0.04), v(0.445 * hh, 0.46 * hh, 0.47 * hh), 0.1 * hh);
+    blob(at(0, 0.04, -0.15), v(0.4 * hh, 0.36 * hh, 0.36 * hh), 0.14 * hh);
+    // 横へ流れる波（分け目は左寄り）
+    lock(at(0.12, 0.42, 0.18), at(-0.2, 0.36, 0.02), 0.11, 0.08, 0.12);
+    lock(at(-0.2, 0.3, 0.2), at(-0.36, 0.08, -0.02), 0.1, 0.08, 0.12);
+    lock(at(0.26, 0.3, 0.2), at(0.38, 0.06, -0.04), 0.1, 0.08, 0.12);
+    faceCutOf(0.3);
+    neckCut(0.2);
+    target = locks;
+    for (const sx of [1, -1]) blob(at(sx * 0.37, 0.0, -0.08), v(0.12 * hh, 0.2 * hh, 0.22 * hh), 0.1 * hh);
+    // まとめ髪（うなじの左寄りに、大きく丸く）
+    blob(at(0.1, -0.2, -0.52), v(0.2 * hh, 0.17 * hh, 0.15 * hh), 0.06 * hh);
+    blob(at(-0.05, -0.16, -0.5), v(0.16 * hh, 0.14 * hh, 0.13 * hh), 0.06 * hh);
+    // ほつれ毛（右の額の横から頬へ、ゆるく曲がる）
+    lock(at(-0.3, 0.26, 0.24), at(-0.38, 0.02, 0.28), 0.045, 0.03, 0.03);
+    lock(at(-0.38, 0.02, 0.28), at(-0.34, -0.2, 0.3), 0.03, 0.02, 0.03);
+  } else if (style === 'father') {
+    // 父: 灰の混じった短い髪（てっぺんを短く立たせる）と、短く整えたあごひげ・口ひげ
+    blob(at(0, 0.02, -0.03), v(0.43 * hh, 0.44 * hh, 0.45 * hh), 0.08 * hh);
+    // 短い毛先を、前から後ろへ流れるように寝かせて重ねる（立てると冠に見えるため）
+    for (const [x, z, dx, dz] of [
+      [0.14, 0.18, 0.05, -0.14],
+      [-0.1, 0.16, -0.05, -0.14],
+      [0.02, 0.04, 0.02, -0.16],
+    ] as const)
+      lock(at(x, 0.36, z), at(x + dx, 0.44, z + dz), 0.13, 0.05, 0.1);
+    faceCutOf(0.3);
+    neckCut(0.24);
+    target = locks;
+    // 前髪は短く上へ跳ねる
+    lock(at(0.06, 0.34, 0.26), at(0.14, 0.44, 0.36), 0.09, 0.03, 0.06);
+    lock(at(-0.1, 0.34, 0.26), at(-0.16, 0.44, 0.34), 0.08, 0.03, 0.06);
+    // もみあげからひげへ
+    for (const sx of [1, -1]) lock(at(sx * 0.37, 0.08, 0.12), at(sx * 0.33, -0.28, 0.17), 0.07, 0.06, 0.06);
+    blob(at(0, -0.06, -0.3), v(0.3 * hh, 0.18 * hh, 0.14 * hh), 0.08 * hh);
+    if (look.face?.beard) {
+      // あごひげ: あごの玉より一回り大きく、頬の下から下だけ。口の所を引く
+      const jc = at(0, -0.27, 0.065);
+      const jaw = ellipsoid(jc, v(0.318 * hh, 0.3 * hh, 0.318 * hh));
+      const mouth = ellipsoid(at(0, -0.39, 0.36), v(0.06 * hh, 0.022 * hh, 0.1 * hh));
+      const beard = (x: number, y: number, z: number) => smax(smax(jaw(x, y, z), y - (hc.y - 0.33 * hh), 0.03 * hh), -mouth(x, y, z), 0.01 * hh);
+      addP(beard, 0.03 * hh, jc, 0.34 * hh);
+      // 口ひげ
+      lock(at(-0.09, -0.355, 0.33), at(0, -0.345, 0.36), 0.026, 0.02, 0.02);
+      lock(at(0.09, -0.355, 0.33), at(0, -0.345, 0.36), 0.026, 0.02, 0.02);
+    }
+  } else {
+    // 頭を覆う殻（頭蓋より一回り大きい。後ろの膨らみは控えめ）。生え際から下の顔の前と、首の前を引く
+    blob(at(0, 0.03, -0.03), v(0.45 * hh, 0.45 * hh, 0.46 * hh), 0.1 * hh);
+    blob(at(0, 0.1, -0.12), v(0.37 * hh, 0.31 * hh, 0.35 * hh), 0.14 * hh);
+    // 跳ねる毛先（てっぺんと後ろに、大きくゆるい塊を少しだけ。つなぎ目がくぼみに見えないよう、大きくなめらかにつなぐ）
+    lock(at(0.04, 0.34, -0.06), at(0.15, 0.46, -0.17), 0.14, 0.05, 0.15);
+    lock(at(-0.1, 0.32, -0.16), at(-0.2, 0.42, -0.32), 0.13, 0.05, 0.15);
+    lock(at(0.0, 0.2, -0.32), at(0.05, 0.18, -0.5), 0.14, 0.06, 0.15);
+    const faceCut = ellipsoid(at(0, -0.32, 0.44), v(0.36 * hh, 0.5 * hh, 0.42 * hh));
+    cap.cuts.push({ d: (x, y, z) => faceCut(x, y, z), k: 0.04 * hh });
+    const neckCut = (_x: number, y: number, z: number) => smax(y - (hc.y - 0.18 * hh), hc.z - 0.22 * hh - z, 0.05 * hh);
+    cap.cuts.push({ d: neckCut, k: 0.05 * hh });
+    target = locks;
+    // 横へ跳ねる毛先
+    lock(at(0.3, 0.2, 0.04), at(0.47, 0.12, -0.02), 0.13, 0.05, 0.12);
+    lock(at(-0.3, 0.22, 0.02), at(-0.48, 0.15, -0.06), 0.13, 0.05, 0.12);
+    // 前髪（額を覆う。分け目は右寄りで、房は左へ流れる。いちばん長い房は眉の上まで。見下ろすカメラで目が隠れない長さ）
+    lock(at(0.18, 0.36, 0.24), at(0.28, 0.1, 0.4), 0.11, 0.025, 0.06);
+    lock(at(0.06, 0.38, 0.27), at(0.04, 0.06, 0.45), 0.12, 0.025, 0.06);
+    lock(at(-0.06, 0.38, 0.27), at(-0.15, 0.03, 0.45), 0.12, 0.025, 0.06);
+    lock(at(-0.18, 0.36, 0.22), at(-0.3, 0.05, 0.4), 0.11, 0.025, 0.06);
+    // もみあげ（耳の前に下りる）
+    for (const sx of [1, -1]) lock(at(sx * 0.37, 0.1, 0.14), at(sx * 0.4, -0.24, 0.14), 0.09, 0.04, 0.08);
+    // 耳の上と後ろを覆う横の髪（耳の上半分にかかる。1つのなめらかな塊）
+    for (const sx of [1, -1]) blob(at(sx * 0.38, -0.04, -0.12), v(0.12 * hh, 0.22 * hh, 0.2 * hh), 0.1 * hh);
+    // えり足（後ろの下を1つの塊で覆い、うなじに2つのゆるい先を出す）
+    blob(at(0, -0.12, -0.32), v(0.33 * hh, 0.24 * hh, 0.15 * hh), 0.1 * hh);
+    lock(at(0.12, -0.15, -0.35), at(0.14, -0.4, -0.33), 0.11, 0.05, 0.1);
+    lock(at(-0.12, -0.15, -0.35), at(-0.13, -0.38, -0.32), 0.11, 0.05, 0.1);
+  }
   const f = new Union(cap, locks, 0.1 * hh);
   const min = at(-0.75, -0.6, -0.8);
   const max = at(0.75, 0.75, 0.7);
@@ -826,6 +986,16 @@ function hairParts(look: DollLook, out: Builder, hc: THREE.Vector3, hh: number, 
     out.vertex(p, n, color, [[headBone, 1]]);
   }
   for (const i of s.indices) out.idx.push(base + i);
+  for (const t of trinkets) {
+    const ts = surfaceNets(t.f, min, max, 0.008 * Math.max(1, hh / 0.5));
+    const tb = out.count;
+    for (let i = 0; i < ts.positions.length; i += 3) {
+      p.set(ts.positions[i]!, ts.positions[i + 1]!, ts.positions[i + 2]!);
+      t.f.normal(p.x, p.y, p.z, n);
+      out.vertex(p, n, t.color, [[headBone, 1]]);
+    }
+    for (const i of ts.indices) out.idx.push(tb + i);
+  }
   void body;
 }
 
@@ -844,6 +1014,8 @@ interface ClothCtx {
   readonly weightsAt: (p: THREE.Vector3) => [number, number][];
   readonly u: number;
   readonly C: Readonly<Record<string, THREE.Color>>;
+  /** 上着のすその外の面（高さ・向きで。上に重ねる布は、これより外に置く） */
+  over?: (y: number, a: number) => number;
 }
 
 /** 体の表面までの、軸からの距離（ある高さ・ある向きで。外から中心へ探す） */
@@ -981,10 +1153,28 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
   const trimBand = (dist: number, width: number) => dist < width;
   void F;
   // ---- 上着のすそ（帯の下から腿の上まで。前に切れ目） ----
+  // 外套を着る時は帯の下から。着ない時は胸の下から垂らす（ゆったりした上着。くびれに沿わないように）
+  const tTop = look.coat ? F.spineY - 0.08 * u : F.chestY - 0.03 * u;
+  const tBot = F.hipY - 0.13 * u;
+  /** 上着のすその外の面の、軸からの距離（高さ y・向き a で。上着の外に重ねる布のため。上着が無い所は 0） */
+  const tunicR = (y: number, a: number) => {
+    if (!look.tunic || y > tTop + 0.01 * u || y < tBot - 0.01 * u) return 0;
+    const t = Math.min(1, Math.max(0, (tTop - y) / (tTop - tBot)));
+    const c = v(0, y, -0.005 * u);
+    const d = v(Math.sin(a), 0, Math.cos(a));
+    let r = surfaceRadius(torso, c, d, 0.4 * u) + (0.012 + 0.03 * smooth(t)) * u;
+    // 腰のいちばん広い所から下は、まっすぐ垂らす（布が尻の形に沿って、体の形がそのまま出ないように）
+    const tw = look.coat ? 0.25 : 0.1;
+    if (t > tw) {
+      const cw = v(0, F.hipY + 0.01 * u, -0.005 * u);
+      const k = smooth(Math.min(1, (t - tw) / 0.3));
+      r = Math.max(r, lerp(r, surfaceRadius(torso, cw, d, 0.4 * u) + 0.02 * u, k) + 0.02 * u * smooth((t - tw) / (1 - tw)));
+    }
+    return r;
+  };
+  ctx.over = tunicR;
   if (look.tunic) {
-    const top = F.spineY - 0.08 * u;
-    const bot = F.hipY - 0.13 * u;
-    const axis = (t: number) => v(0, lerp(top, bot, t), -0.005 * u);
+    const axis = (t: number) => v(0, lerp(tTop, tBot, t), -0.005 * u);
     tube(ctx, {
       ts: steps(6),
       as: (t) => {
@@ -994,9 +1184,7 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
       axis,
       point: (t, a) => {
         const c = axis(t);
-        const d = v(Math.sin(a), 0, Math.cos(a));
-        const r = surfaceRadius(torso, c, d, 0.4 * u) + (0.012 + 0.03 * smooth(t)) * u;
-        return c.clone().addScaledVector(d, r);
+        return c.clone().addScaledVector(v(Math.sin(a), 0, Math.cos(a)), tunicR(c.y, a));
       },
       thick: 0.008 * u,
       noOutline: true,
@@ -1056,7 +1244,7 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
       point: (t, a) => {
         const c = axis(t);
         const d = v(Math.sin(a), 0, Math.cos(a));
-        return c.clone().addScaledVector(d, surfaceRadius(torso, c, d, 0.4 * u) + 0.01 * u);
+        return c.clone().addScaledVector(d, Math.max(surfaceRadius(torso, c, d, 0.4 * u) + 0.01 * u, tunicR(c.y, a) + 0.008 * u));
       },
       thick: 0.012 * u,
       noOutline: true,
@@ -1172,18 +1360,269 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
     ] as const)
       cuffAround(ctx, el.clone().lerp(wr, 0.46), el.clone().lerp(wr, 0.62), 0.006 * u, 0.014 * u, C.cuff!, [[la, 1]]);
   }
-  if (look.boots !== undefined) {
-    for (const [kn, an, ul, ll] of [
-      [J.knL!, J.anL!, I.ulL!, I.llL!],
-      [J.knR!, J.anR!, I.ulR!, I.llR!],
-    ] as const)
+  const lg = look.legs;
+  for (const [kn, an, ul, ll] of [
+    [J.knL!, J.anL!, I.ulL!, I.llL!],
+    [J.knR!, J.anR!, I.ulR!, I.llR!],
+  ] as const) {
+    const legAt = (f: number) => kn.clone().lerp(an, f);
+    if (look.boots !== undefined && lg?.bootTop === undefined) {
       cuffAround(ctx, kn.clone().add(v(0, 0.04 * u, 0)), kn.clone().lerp(an, 0.22), 0.008 * u, 0.02 * u, C.cuff!, [
         [ll, 0.8],
         [ul, 0.2],
       ]);
+    } else if (lg?.bootTop !== undefined && lg.bootCuff) {
+      // 長靴の上の折り返し（すねの途中）
+      cuffAround(ctx, legAt(lg.bootTop - 0.02), legAt(lg.bootTop + 0.16), 0.008 * u, 0.012 * u, C.cuff!, [[ll, 1]]);
+    }
+    // ズボンのすその折り返し（膝の下。ふくらんだすそ）
+    if (lg?.pantsCuff !== undefined && lg.pantsEnd !== undefined)
+      cuffAround(ctx, legAt(lg.pantsEnd - 0.14), legAt(lg.pantsEnd + 0.005), 0.012 * u, 0.006 * u, tone(lg.pantsCuff), [[ll, 1]]);
+    // 巻き布の段（すねに斜めに巻いた帯に見えるよう、少し暗い帯を間を空けて重ねる）
+    if (lg?.wraps !== undefined) {
+      const from = lg.pantsEnd ?? 0;
+      const to = lg.bootTop ?? 1;
+      const dark = tone(lg.wraps).multiplyScalar(0.8);
+      for (let k = 0; k < 4; k++) {
+        const f = lerp(from, to, (k + 0.6) / 4.6);
+        cuffAround(ctx, legAt(f), legAt(f + 0.045), 0.004 * u, 0.002 * u, dark, [[ll, 1]]);
+      }
+    }
+  }
+  // ---- まくった袖（肘に折り返した袖の筒）・着物の広い袖 ----
+  for (const [el, wr, la] of [
+    [J.elL!, J.wrL!, I.laL!],
+    [J.elR!, J.wrR!, I.laR!],
+  ] as const) {
+    if (look.sleeves === 'rolled')
+      cuffAround(ctx, el.clone().lerp(wr, 0.1), el.clone().lerp(wr, 0.32), 0.01 * u, 0.006 * u, tone(look.shirt).multiplyScalar(0.92), [[la, 1]]);
+    if (look.wideSleeves) cuffAround(ctx, el.clone().lerp(wr, 0.05), el.clone().lerp(wr, 0.6), 0.012 * u, 0.045 * u, tone(look.shirt), [[la, 1]]);
+  }
+  // ---- 足首までの裾（腰から。下へ広がる） ----
+  const skirtTop = F.spineY - 0.02 * u;
+  const skirtBot = J.anL!.y + 0.07 * u;
+  /** 裾の外の面の、軸からの距離（高さ y・向き a で。前掛けを裾の外に重ねるため） */
+  const skirtR = (y: number, a: number) => {
+    const t = Math.min(1, Math.max(0, (skirtTop - y) / (skirtTop - skirtBot)));
+    const c = v(0, y, -0.01 * u);
+    const d = v(Math.sin(a), 0, Math.cos(a));
+    const r = surfaceRadius(torso, c, d, 0.5 * u);
+    const flare = (0.15 + 0.05 * t) * u * (1 + 0.1 * Math.abs(Math.sin(a)));
+    return Math.max(r + 0.018 * u, t < 0.25 ? 0 : flare * smooth(Math.min(1, (t - 0.1) / 0.5)));
+  };
+  if (look.skirt) {
+    const col = tone(look.skirt.color);
+    const trim = tone(look.skirt.trim ?? look.skirt.color);
+    const axis = (t: number) => v(0, lerp(skirtTop, skirtBot, t), -0.01 * u);
+    tube(ctx, {
+      ts: steps(16, [0.95, 0.975]),
+      as: () => steps(48).slice(0, -1).map((k) => k * Math.PI * 2),
+      closed: true,
+      axis,
+      point: (t, a) => {
+        const c = axis(t);
+        return c.clone().addScaledVector(v(Math.sin(a), 0, Math.cos(a)), skirtR(c.y, a));
+      },
+      thick: 0.01 * u,
+      color: (t, _a, rim) => (rim || t > 0.94 ? trim : col),
+      weights: (p, t) => clothLegWeights(p, t, I, 0.15, 0.75),
+    });
+  }
+  // ---- 胴着（袖の無い、前の開いた上着。肩から腰まで） ----
+  if (look.vest !== undefined) {
+    const col = tone(look.vest);
+    const top = F.shY + 0.02 * u;
+    const bot = F.hipY - 0.06 * u;
+    const axis = (t: number) => v(0, lerp(top, bot, t), -0.01 * u);
+    const openAt = (t: number) => lerp(0.5, 0.62, t);
+    tube(ctx, {
+      ts: steps(10),
+      as: (t) => steps(30).map((k) => lerp(openAt(t), Math.PI * 2 - openAt(t), k)),
+      axis,
+      point: (t, a) => {
+        const c = axis(t);
+        const d = v(Math.sin(a), 0, Math.cos(a));
+        const r = Math.max(surfaceRadius(torso, c, d, 0.5 * u) + 0.02 * u, tunicR(c.y, a) + 0.012 * u) + (look.sash !== undefined ? 0.008 * u : 0) + 0.02 * u * smooth(Math.max(0, (t - 0.55) / 0.45));
+        return c.clone().addScaledVector(d, r);
+      },
+      thick: 0.012 * u,
+      color: (_t, _a, rim) => (rim ? col.clone().multiplyScalar(0.8) : col),
+      weights: (p, t) => (t < 0.7 ? torsoOnly(ctx.weightsAt(p), I) : clothLegWeights(p, (t - 0.7) / 0.3, I, 0.2, 0.4)),
+    });
+  }
+  // ---- 前掛け（胸当て・肩紐・腰の結び目） ----
+  if (look.apron) {
+    const ap = look.apron;
+    const col = tone(ap.color);
+    const waist = F.spineY - 0.02 * u;
+    const top = ap.bib ? F.shY - 0.04 * u : waist;
+    const bot = ap.length === 'ankle' ? J.anL!.y + 0.12 * u : J.knL!.y - 0.08 * u;
+    const axis = (t: number) => v(0, lerp(top, bot, t), -0.01 * u);
+    const halfW = (y: number) => {
+      // 胸当ては細く、腰から下は広い（前の面の角度で）
+      if (y > waist + 0.03 * u) return 0.5;
+      if (y > waist - 0.03 * u) return lerp(0.5, 0.95, (waist + 0.03 * u - y) / (0.06 * u));
+      return 0.95 + 0.25 * Math.min(1, (waist - y) / (0.4 * u));
+    };
+    const tWaist = (top - waist) / (top - bot);
+    tube(ctx, {
+      ts: [...new Set([...steps(16), tWaist, tWaist + 0.02].filter((t) => t <= 1))].sort((a, b) => a - b),
+      as: (t) => {
+        const w = halfW(lerp(top, bot, t));
+        return steps(16).map((k) => lerp(-w, w, k));
+      },
+      axis,
+      point: (t, a) => {
+        const c = axis(t);
+        const d = v(Math.sin(a), 0, Math.cos(a));
+        // 上着のすそ（帯の下で広がる）より外に重ねる
+        let r = Math.max(surfaceRadius(torso, c, d, 0.5 * u) + 0.028 * u, tunicR(c.y, a) + 0.014 * u);
+        if (look.skirt && c.y < skirtTop) r = Math.max(r, skirtR(c.y, a) + 0.014 * u);
+        // 腰から下は、脚の前へ垂れる（前へ少し張り出し、裾は広がる）
+        const k = Math.max(0, (t - tWaist) / (1 - tWaist));
+        if (!look.skirt) r = Math.max(r, (0.12 + 0.05 * k) * u * (k > 0 ? 1 : 0));
+        return c.clone().addScaledVector(d, r);
+      },
+      thick: 0.009 * u,
+      color: (_t, _a, rim) => (rim ? col.clone().multiplyScalar(0.85) : col),
+      weights: (p, t) => (t <= tWaist ? torsoOnly(ctx.weightsAt(p), I) : clothLegWeights(p, (t - tWaist) / (1 - tWaist), I, 0.1, 0.7)),
+    });
+    // 肩紐（胸当ての上の角から、肩の上へ）
+    if (ap.straps !== undefined) {
+      for (const sx of [1, -1]) strapOver(ctx, v(sx * 0.07 * u, top + 0.005 * u, 0), v(sx * 0.1 * u, F.shTop + 0.012 * u, 0), 0.024 * u, tone(ap.straps), true);
+    }
+    // 腰の結び目（前掛けと同じ布の帯と、前の結び目と垂れる端）
+    if (ap.tie) {
+      const y0 = waist + 0.025 * u;
+      const y1 = waist - 0.025 * u;
+      band(ctx, y0, y1, 0.04 * u + (look.skirt ? 0.012 * u : 0), col.clone().multiplyScalar(0.95));
+      knot(ctx, v(0.05 * u, waist, 0), col, 0.11 * u);
+    }
+  }
+  // ---- 腰の布の帯（前の左で結び、端を垂らす） ----
+  if (look.sash !== undefined) {
+    const col = tone(look.sash);
+    band(ctx, F.spineY - 0.0 * u, F.spineY - 0.09 * u, 0.02 * u, col);
+    knot(ctx, v(0.06 * u, F.spineY - 0.045 * u, 0), col, 0.24 * u);
+  }
+  // ---- 首の布（首に巻き、前に三角を垂らす） ----
+  if (look.neckerchief !== undefined) {
+    const col = tone(look.neckerchief);
+    collar(ctx, F.shTop - 0.03 * u, F.shTop + 0.04 * u, 0.016 * u, 0.012 * u, col, col, 0.05);
+    const y0 = F.shTop - 0.025 * u;
+    flap(ctx, [v(-0.09 * u, y0, 0), v(0.09 * u, y0, 0), v(0.015 * u, F.shY - 0.15 * u, 0)], col, 0.045 * u);
+  }
+  // ---- 腰の袋 ----
+  if (look.pouch !== undefined) {
+    const y = F.spineY - 0.1 * u;
+    const x = -0.13 * u;
+    const z = Math.max(frontZ(torso, x, y, 0.4 * u), tunicR(y, Math.atan2(x, 0.15)) * 0.95);
+    box(ctx, v(x, y, z - 0.005 * u), v(0.06 * u, 0.07 * u, 0.04 * u), tone(look.pouch), [[I.hips!, 1]], true, 0.08);
   }
   // ---- 腰の剣（左の腰。鞘の先は後ろへ下がる） ----
   if (look.sword) sword(ctx);
+}
+
+/** 腰を一周する帯（y0 から y1。体からの隙間 gap） */
+function band(ctx: ClothCtx, y0: number, y1: number, gap: number, color: THREE.Color): void {
+  const { torso, u } = ctx;
+  const axis = (t: number) => v(0, lerp(y0, y1, t), -0.01 * u);
+  tube(ctx, {
+    ts: steps(3),
+    as: () => steps(36).slice(0, -1).map((k) => k * Math.PI * 2),
+    closed: true,
+    axis,
+    point: (t, a) => {
+      const c = axis(t);
+      const d = v(Math.sin(a), 0, Math.cos(a));
+      return c.clone().addScaledVector(d, Math.max(surfaceRadius(torso, c, d, 0.5 * u), (ctx.over?.(c.y, a) ?? 0) + 0.004 * u) + gap);
+    },
+    thick: 0.01 * u,
+    color: () => color,
+    weights: (p) => torsoOnly(ctx.weightsAt(p), ctx.I),
+  });
+}
+
+/** 前の結び目（丸い結び目と、垂れる2本の端。len は端の長さ） */
+function knot(ctx: ClothCtx, at: THREE.Vector3, color: THREE.Color, len: number): void {
+  const { torso, u, I } = ctx;
+  const front = (x: number, y: number) => {
+    const z = Math.max(frontZ(torso, x, y, 0.5 * u), ctx.over?.(y, Math.atan2(x, 0.2)) ?? 0);
+    return Math.max(z, 0.1 * u);
+  };
+  const kz = front(at.x, at.y) + 0.03 * u;
+  const f = new Field();
+  const kc = v(at.x, at.y, kz);
+  f.add({ d: ellipsoid(kc, v(0.036 * u, 0.03 * u, 0.022 * u)), k: 0.01 * u, c: kc, r: 0.04 * u, bones: () => [[I.hips!, 1]], group: I.hips! });
+  // 垂れる端（2本の平たい棒。下ほど広い）
+  for (const [dx, l] of [
+    [-0.02, 1],
+    [0.025, 0.8],
+  ] as const) {
+    const a0 = v(at.x + dx * u, at.y - 0.02 * u, kz - 0.006 * u);
+    const b0 = v(at.x + dx * 1.6 * u, at.y - len * l, Math.max(front(at.x, at.y - len * l), kz - 0.01 * u) + 0.012 * u);
+    const tail = roundCone(a0, b0, 0.016 * u, 0.022 * u);
+    const flat = (x: number, y: number, z: number) => {
+      // 平たく（前後に薄く）するため、z を2倍に伸ばして測る
+      const zc = lerp(a0.z, b0.z, Math.min(1, Math.max(0, (a0.y - y) / (a0.y - b0.y))));
+      return tail(x, y, zc + (z - zc) * 2.4) / 2.4 + 0.0;
+    };
+    f.add({ d: flat, k: 0.006 * u, c: a0.clone().lerp(b0, 0.5), r: len * l, bones: (p) => clothLegWeights(p, Math.min(1, (at.y - p.y) / (0.4 * u)), I, 0, 0.6), group: I.hips! });
+  }
+  const min = v(at.x - 0.12 * u, at.y - len - 0.05 * u, kz - 0.08 * u);
+  const max = v(at.x + 0.12 * u, at.y + 0.06 * u, kz + 0.08 * u);
+  const s = surfaceNets(f, min, max, 0.006 * Math.max(1, u));
+  const base = ctx.out.count;
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < s.positions.length; i += 3) {
+    p.set(s.positions[i]!, s.positions[i + 1]!, s.positions[i + 2]!);
+    f.normal(p.x, p.y, p.z, n);
+    const w = p.y < at.y - 0.03 * u ? clothLegWeights(p, Math.min(1, (at.y - p.y) / (0.4 * u)), I, 0, 0.6) : [[I.hips!, 1] as [number, number]];
+    ctx.out.vertex(p, n, color, w);
+  }
+  for (const i of s.indices) ctx.out.idx.push(base + i);
+}
+
+/** 体の前の面に沿わせた、平たい多角形の布（首の布の三角など）。pts は x・y（z は前の面に当てる） */
+function flap(ctx: ClothCtx, pts: readonly THREE.Vector3[], color: THREE.Color, lift: number): void {
+  const { body, out, u } = ctx;
+  const n = 6;
+  const P = (a: number, b: number) => {
+    // 三角の中の点（重心の座標）
+    const c = pts[0]!.clone().multiplyScalar(1 - a - b).addScaledVector(pts[1]!, a).addScaledVector(pts[2]!, b);
+    c.z = frontZ(body, c.x, c.y, 0.4 * u) + lift * (0.4 + 0.6 * (1 - b));
+    return c;
+  };
+  const nn = v(0, 0.2, 1).normalize();
+  const id = new Map<string, number>();
+  const vert = (i: number, j: number) => {
+    const key = `${i},${j}`;
+    if (!id.has(key)) {
+      const q = P(i / n, j / n);
+      id.set(key, out.vertex(q, nn, color, ctx.weightsAt(v(q.x, q.y, q.z - lift))));
+    }
+    return id.get(key)!;
+  };
+  const back = new Map<string, number>();
+  const vb = (i: number, j: number) => {
+    const key = `${i},${j}`;
+    if (!back.has(key)) {
+      const q = P(i / n, j / n).addScaledVector(nn, -0.006 * u);
+      back.set(key, out.vertex(q, nn.clone().negate(), color.clone().multiplyScalar(0.8), ctx.weightsAt(v(q.x, q.y, q.z - lift))));
+    }
+    return back.get(key)!;
+  };
+  for (let i = 0; i < n; i++)
+    for (let j = 0; i + j < n; j++) {
+      // 表は前（+z）を向く回り（i は右へ、j は下へ進むので、i・j の順は裏向き）
+      out.tri(vert(i, j), vert(i, j + 1), vert(i + 1, j));
+      out.tri(vb(i, j), vb(i + 1, j), vb(i, j + 1));
+      if (i + j + 1 < n) {
+        out.tri(vert(i + 1, j), vert(i, j + 1), vert(i + 1, j + 1));
+        out.tri(vb(i + 1, j), vb(i + 1, j + 1), vb(i, j + 1));
+      }
+    }
 }
 
 /** 胴の骨だけの重さ（腕の骨を外す。無ければ胸） */

@@ -292,6 +292,65 @@ const TOUMA_DOLL: DollLook = {
   tunic: true,
 };
 
+/**
+ * ユナ・母・父のつなぎ目の無い人形（2026-12-02 人形の工房 その5。トウマと同じ作り方）。色は KayKit の人形と同じ（立ち絵から拾った色）。
+ * 背丈の比は KayKit の人形と同じ（トウマ 1・ユナ 0.9・母 0.97・父 1.06）
+ */
+const YUNA_DOLL: DollLook = {
+  // 十代半ばの小柄な体。ズボンはふくらんでいるので脚は太め
+  body: { heads: 3.9, height: 0.9, girth: 1.05, hips: 0.9, waist: 1.22, depth: 1.0, armWidth: 1.08, legWidth: 1.1, trousers: 1.35, shoulders: 0.94, neckWidth: 1.0, hand: 0.95 },
+  skin: 0xf2d4c0,
+  hair: { style: 'yuna', color: 0x2c2829, accent: 0x6a4a3a },
+  eye: 0x553624,
+  face: { eyes: 'large', blush: true, smile: true, brows: 0.8 },
+  // 上着は生成り（肌より灰に寄せる。夜の灯で肌と同じ色に見えないように）
+  shirt: 0xc4bba8,
+  pants: 0x634d40,
+  boots: 0x604a3d,
+  cuff: 0x6e5646,
+  sleeves: 'rolled',
+  // すねの途中までの編み上げの長靴と、膝の下で折り返したズボンのすそ（その間は素肌）
+  legs: { pantsEnd: 0.16, bootTop: 0.5, pantsCuff: 0x6e5646, bootCuff: true },
+  apron: { color: 0x59473e, length: 'knee', bib: true, straps: 0x4a3a30 },
+  belt: 0x674c3c,
+  pouch: 0x674c3c,
+  neckerchief: 0xa8563c,
+  tunic: true,
+};
+const MOTHER_DOLL: DollLook = {
+  body: { heads: 4.1, height: 0.97, girth: 1.08, depth: 1.05, armWidth: 1.1, legWidth: 1.1, shoulders: 0.98, neckWidth: 1.0 },
+  skin: 0xf6d7c1,
+  hair: { style: 'mother', color: 0x6e5e58 },
+  eye: 0x4a3a30,
+  face: { eyes: 'soft', smile: true, brows: 0.8 },
+  // 灰青の着物（V の襟は生成り。広い袖）と、足首までの裾（裾に生成りの縁）
+  shirt: 0x4e4c58,
+  pants: 0x4e4c58,
+  vCollar: 0xc8b8a4,
+  wideSleeves: true,
+  skirt: { color: 0x4e4c58, trim: 0xb8a898 },
+  boots: 0x66544a,
+  legs: { pantsEnd: -1, bootTop: 0.86 },
+  apron: { color: 0xceb8a4, length: 'ankle', bib: true, tie: true },
+};
+const FATHER_DOLL: DollLook = {
+  // がっしりした大人の体。ズボンはふくらんでいるので脚は太め
+  body: { heads: 4.3, height: 1.06, girth: 1.3, chest: 1.22, hips: 0.84, waist: 1.2, depth: 1.28, armWidth: 1.5, legWidth: 1.3, trousers: 1.35, shoulders: 1.2, neckWidth: 1.4, hand: 1.15 },
+  skin: 0xe4bda3,
+  hair: { style: 'father', color: 0x74645e },
+  eye: 0x3a3230,
+  face: { eyes: 'narrow', brows: 1.5, beard: true },
+  shirt: 0xc4b8a2,
+  pants: 0x5a4e46,
+  boots: 0x6e5a4e,
+  sleeves: 'rolled',
+  // 膝の下から足首の上まで巻き布
+  legs: { pantsEnd: 0.14, bootTop: 0.86, wraps: 0x6a5648 },
+  vest: 0x6e5448,
+  sash: 0x5a5550,
+  tunic: true,
+};
+
 const TOUMA_KAYKIT: KayKitLook = {
   base: 'rogue',
   // 顔は髪と同じ rogue の頭（knight の頭は rogue の髪より頭頂が高く、髪から肌が透けるため）
@@ -508,6 +567,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
   /** ユナ: 十六歳、小柄、黒髪の二つ結びのおさげ、油の染みた生成りの作業着。袖をまくり、革の前掛けと腰の工具。差し色は結い紐の赤茶 */
   yuna: {
     picture: 'yuna',
+    doll: YUNA_DOLL,
     body: 0xc9bb9b,
     accent: 0x9a4a32,
     hair: 0x18151a,
@@ -619,6 +679,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
   /** 母: 落ち着いた臙脂の長い服に、生成りの前掛けと毛織の肩掛け。髪は後ろでまとめる。差し色は襟の茜 */
   mother: {
     picture: 'mother',
+    doll: MOTHER_DOLL,
     body: 0x6b4a42,
     accent: 0x8a5040,
     hair: 0x3a2a22,
@@ -658,6 +719,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
   /** 父: がっしりした体に、苔色の上着と革の帯。袖をまくり、短い髪と短く刈ったひげ。差し色は首の黄土の布 */
   father: {
     picture: 'father',
+    doll: FATHER_DOLL,
     body: 0x515a3e,
     accent: 0x8a7040,
     hair: 0x2e261e,
@@ -689,7 +751,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
       hands: 0xd8ae96,
       hair: { kit: 'knight', color: 0x74645e },
       vest: 0x6e5448,
-      sash: 0x46423f,
+      sash: 0x5a5550,
       shins: { color: 0x5e4c44, kind: 'wraps' },
       // ひげ（往復2で決定。案 A）: 素材のひげを顔に沿わせて短く刈る（絵の短く整えたひげ）
       beard: 'trim',
@@ -764,15 +826,51 @@ export interface DollBody {
   readonly foot?: number;
   /** 全身の高さの倍率（子どもの体など） */
   readonly height?: number;
+  /** 胸（肋骨）の幅・腰（骨盤と尻）の幅（girth に掛ける。がっしりした男は胸を広く、腰を狭く） */
+  readonly chest?: number;
+  readonly hips?: number;
+  /** くびれの太さ（1 がふつう。大きいほど、胴がまっすぐに見える） */
+  readonly waist?: number;
+  /** ズボンのふくらみ（腿と膝を太くする。すねは legWidth のまま） */
+  readonly trousers?: number;
 }
 
 /** つなぎ目の無い人形の見た目（体つき・色・髪・服）。服の部品は、残った境目を覆う所に重ねる */
 export interface DollLook {
   readonly body: DollBody;
   readonly skin: number;
-  readonly hair: { readonly style: 'touma'; readonly color: number };
+  /** 髪（形の名前と色。accent は結い紐と髪留めの色） */
+  readonly hair: { readonly style: 'touma' | 'yuna' | 'mother' | 'father'; readonly color: number; readonly accent?: number };
   /** 目の色（省くと焦げ茶） */
   readonly eye?: number;
+  /**
+   * 顔: eyes は目の形（省くとトウマの涼しい目。large 大きく丸い目とまつ毛・soft 柔らかく細めた目・narrow 細く鋭い目）、
+   * blush 頬の赤み、smile ほほえむ口、brows 眉の太さ（1 がふつう）、beard ひげ（短く整えたあごひげと口ひげ。髪の色）
+   */
+  readonly face?: { readonly eyes?: 'large' | 'soft' | 'narrow'; readonly blush?: boolean; readonly smile?: boolean; readonly brows?: number; readonly beard?: boolean };
+  /** 袖をまくる（肘から先は肌。肘に折り返した袖） */
+  readonly sleeves?: 'rolled';
+  /**
+   * 脚の色の分け方（膝 0 から足首 1 までの割合）: pantsEnd ズボンの終わり（省くと長靴の上）・bootTop 長靴の上（省くと膝）。
+   * その間は肌か、wraps（巻き布の色）。pantsCuff でズボンのすそを折り返す（折り返しの色）
+   */
+  readonly legs?: { readonly pantsEnd?: number; readonly bootTop?: number; readonly wraps?: number; readonly pantsCuff?: number; readonly bootCuff?: boolean };
+  /** 首の前の V の襟（着物の合わせ。縁の色） */
+  readonly vCollar?: number;
+  /** 足首までの裾（腰から下の長い布。縁の色） */
+  readonly skirt?: { readonly color: number; readonly trim?: number };
+  /** 前掛け（knee 膝の下まで・ankle 足首の上まで。bib 胸当て・straps 肩紐の色・tie 腰の結び目） */
+  readonly apron?: { readonly color: number; readonly length: 'knee' | 'ankle'; readonly bib?: boolean; readonly straps?: number; readonly tie?: boolean };
+  /** 袖の無い胴着（前の開いた、腰までの上着） */
+  readonly vest?: number;
+  /** 腰に巻いた布の帯（前で結んで、端を垂らす） */
+  readonly sash?: number;
+  /** 首に巻いた布（前に三角を垂らす） */
+  readonly neckerchief?: number;
+  /** 腰の革の袋（帯の横） */
+  readonly pouch?: number;
+  /** 袖口を広げる（着物の袖。肘から先に、広がる袖の筒） */
+  readonly wideSleeves?: boolean;
   /** 体に塗る服の色（上着・ズボン・手袋・長靴） */
   readonly shirt: number;
   readonly pants: number;
