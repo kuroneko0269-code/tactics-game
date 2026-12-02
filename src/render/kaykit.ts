@@ -32,6 +32,10 @@ const WORLD_HEIGHT = 0.9;
 const DOLL_WORLD_HEIGHT = 0.97;
 /** つなぎ目の無い人形の腕を、体の側へ寄せる角度（ラジアン） */
 const DOLL_ARM_IN = 0.34;
+/** つなぎ目の無い人形の顔を、立つ時に上げる角度（ラジアン） */
+const DOLL_HEAD_UP = 0.12;
+/** つなぎ目の無い人形が立って待つ時の、肘のわずかな曲げ（ラジアン） */
+const DOLL_ELBOW = 0.1;
 
 /**
  * 見え方: plain 素材そのままのなめらかな陰影・toon 3段の陰と細い輪郭線（PR #40 の人形の描き方）。比べて toon を採った
@@ -1285,6 +1289,16 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     foreR: boneByName(sanitized('lowerarm.r')),
   };
   const root = boneByName('root');
+  /**
+   * つなぎ目の無い人形の、腕を下ろした形（人形を作った時の姿勢）。立って待つ間は、素材の待機の動きの腕（少し開いて肘が曲がる）を使わず、この形に寄せる。
+   * 肘はわずかに曲げる（まっすぐ過ぎて棒に見えないように）
+   */
+  const dollArmRest = doll
+    ? (['upperarm.l', 'upperarm.r', 'lowerarm.l', 'lowerarm.r', 'wrist.l', 'wrist.r'] as const).map((n) => {
+        const b = boneByName(sanitized(n));
+        return [b, b.quaternion.clone()] as const;
+      })
+    : [];
   /** 姿勢を重ねる骨の、元の回転（素材の動きが毎フレーム上書きするが、念のため重ねる前に戻す） */
   const overlayBones = Object.values(B);
   const rest = overlayBones.map((b) => b.quaternion.clone());
@@ -1331,10 +1345,18 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     const tk = talking;
     const talkNod = tk * (Math.sin(elapsed * 3.4) * 0.03 + Math.sin(elapsed * 5.7 + 1) * 0.012);
     const talkTurn = tk * Math.sin(elapsed * 1.9 + 0.4) * 0.035;
+    // つなぎ目の無い人形は、立って待つ間、腕を下ろした形に寄せる（待機の動きの重さの分だけ。歩く・座る・仕草の間は素材の動き）
+    const idleW = doll ? idle.getEffectiveWeight() : 0;
+    if (idleW > 0) {
+      for (const [b, q] of dollArmRest) b.quaternion.slerp(q, idleW);
+      rotateBone(B.foreL, AX, -DOLL_ELBOW * idleW);
+      rotateBone(B.foreR, AX, -DOLL_ELBOW * idleW);
+    }
     // 座る・しゃがむ姿勢は素材の動きが作るので、ここでは上体・頭・腕だけ
     rotateBone(B.spine, AX, (p.bow ?? 0) * 0.5);
     rotateBone(B.chest, AX, (p.bow ?? 0) * 0.5);
-    rotateBone(B.head, AX, (p.head ?? 0) + talkNod);
+    // つなぎ目の無い人形は、素材の立つ動きのうつむき加減を少し戻す（見下ろすカメラで、前髪に目が隠れないように）
+    rotateBone(B.head, AX, (p.head ?? 0) + talkNod - (doll ? DOLL_HEAD_UP : 0));
     rotateBone(B.head, AY, (p.headTurn ?? 0) + talkTurn);
     rotateBone(B.head, AZ, -(p.tilt ?? 0));
     // 腕: 前へ上げる（x の負の向き）・横へ開く。肘は、上げるほど少し曲げる
@@ -1344,7 +1366,7 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     rotateBone(B.armL, AX, -armL);
     rotateBone(B.armR, AX, -armR);
     // つなぎ目の無い人形は、素材の体より胴が細く腕が長いので、素材の動きのままでは腕が横へ開いて見える。肩から体の側へ寄せる
-    const armIn = doll ? DOLL_ARM_IN * (1 - sitW * 0.3) : 0;
+    const armIn = doll ? DOLL_ARM_IN * (1 - sitW * 0.3) * (1 - idleW) : 0;
     rotateBone(B.armL, AZ, (p.spreadL ?? 0) + (holding.handL >= 1 ? 0.5 : holding.handL ? 0.18 : 0) - armIn);
     rotateBone(B.armR, AZ, -(p.spreadR ?? 0) - (holding.hand >= 1 ? 0.5 : holding.hand ? 0.18 : 0) + armIn);
     rotateBone(B.foreL, AX, -Math.min(0.5, Math.max(0, armL) * 0.3));

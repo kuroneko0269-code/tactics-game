@@ -36,5 +36,7 @@ export const VARIANTS = {
       { name: 'B2', note: 'ふつうの体', doll: { body: { heads: 4, girth: 1.22, depth: 1.18, armWidth: 1.3, legWidth: 1.25, shoulders: 1.06, neckWidth: 1.15, hand: 1.05 } } },
       { name: 'B3', note: '肩幅を広く', doll: { body: { heads: 4, girth: 1.12, depth: 1.12, armWidth: 1.25, legWidth: 1.15, shoulders: 1.16, neckWidth: 1.12 } } },
     ],
+    // 往復3: B2 に決定（looks.ts の doll を使う）。直し（前髪・座った時のすそ・顔を少し上げる）の確かめ
+    3: [{ name: 'B2', note: '決定', doll: { body: { heads: 4, girth: 1.22, depth: 1.18, armWidth: 1.3, legWidth: 1.25, shoulders: 1.06, neckWidth: 1.15, hand: 1.05 } } }],
   },
 };

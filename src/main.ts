@@ -199,9 +199,15 @@ function main(): void {
   /** KayKit の素材の読み込みを一度試したか（失敗した時に、同じ場面で何度も試さない） */
   let kaykitLoadTried = false;
   /** 人形を KayKit で作るか（試しの場面で、設定が「KayKit」で、素材を読み込み済みの時だけ） */
-  const kaykitOn = () => kaykitScene && settings.puppetKind === 'kaykit' && kaykit !== undefined;
+  const kaykitOn = () => kaykitScene && (settings.puppetKind === 'kaykit' || settings.puppetKind === 'doll') && kaykit !== undefined;
   /** 人形の作り方: KayKit の見た目がある人物は KayKit の人形、ほかは今の人形 */
-  const makePuppet = (look: PuppetLook) => (kaykitOn() && look.kaykit && kaykit ? kaykit.createKayKitPuppet(look) : createPuppet(look));
+  // 「新しい人形」の時は、つなぎ目の無い人形の見た目（doll）がある人物だけ新しい人形にし、ほかは KayKit の人形のまま（今はトウマだけ）
+  const makePuppet = (look: PuppetLook) =>
+    kaykitOn() && kaykit && settings.puppetKind === 'doll' && look.doll
+      ? kaykit.createKayKitPuppet(look, true)
+      : kaykitOn() && look.kaykit && kaykit
+        ? kaykit.createKayKitPuppet(look)
+        : createPuppet(look);
   /** 確認用の機能の印と「勝ったことにする」（設定で入にした時だけ） */
   const checkBadge = createCheckBadge(document.getElementById('app') ?? document.body);
   checkBadge.setEnabled(settings.checkTools);
@@ -1613,7 +1619,7 @@ function main(): void {
       kaykitScene = trial;
       portrait.clear();
     }
-    if (trial && settings.puppetKind === 'kaykit' && !kaykit && !kaykitLoadTried) {
+    if (trial && settings.puppetKind !== 'current' && !kaykit && !kaykitLoadTried) {
       // 読み込めなかった時（通信の失敗など）は、今の人形で続ける
       void loadKaykit().finally(() => {
         kaykitLoadTried = true;

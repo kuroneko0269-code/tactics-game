@@ -270,6 +270,28 @@ const WOOL = 0x6a5e4c;
 const IRON = 0x6f7272;
 
 /** トウマの KayKit の見た目: 時守の濃紺の外套（足もとまで。首の後ろに下ろした頭巾）、黒の短髪。差し色は襟の鈍い青緑 */
+/**
+ * トウマのつなぎ目の無い人形（2026-12-02 人形の工房 その5 で決定）。体つきは案 B2「ふつうの体」（約4頭身。往復1の細い体より、胴・腕・脚を太く）。
+ * 服と色は立ち絵に合わせる（KayKit の人形と同じ色）
+ */
+const TOUMA_DOLL: DollLook = {
+  body: { heads: 4, girth: 1.22, depth: 1.18, armWidth: 1.3, legWidth: 1.25, shoulders: 1.06, neckWidth: 1.15, hand: 1.05 },
+  skin: 0xecd0bb,
+  hair: { style: 'touma', color: 0x2e2c30 },
+  eye: 0x2a2226,
+  shirt: 0xb3afad,
+  pants: 0x4d4847,
+  gloves: 0x5e493c,
+  boots: 0x5e4636,
+  cuff: 0x7a6250,
+  coat: { color: 0x444a5e, trim: 0xd6d2c8 },
+  capelet: { color: 0x444a5e, trim: 0xd6d2c8, emblem: true },
+  belt: 0x5e493c,
+  baldric: 0x5e493c,
+  sword: true,
+  tunic: true,
+};
+
 const TOUMA_KAYKIT: KayKitLook = {
   base: 'rogue',
   // 顔は髪と同じ rogue の頭（knight の頭は rogue の髪より頭頂が高く、髪から肌が透けるため）
@@ -372,6 +394,7 @@ export const LOOKS: Readonly<Record<string, LookDefinition>> = {
     hood: 'down',
     pouch: true,
     kaykit: TOUMA_KAYKIT,
+    doll: TOUMA_DOLL,
   },
   /** ゴード: 大柄、茶の短髪、鈍い赤。鉄の肩当て。背に真鍮の測り棒 */
   gord: {

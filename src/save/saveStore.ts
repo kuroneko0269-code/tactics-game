@@ -144,13 +144,13 @@ export interface GameSettings {
   readonly checkTools: boolean;
   /** 物語の画面の文字の大きさ（中が標準。大は見本の1回目までの大きさ） */
   readonly textSize: TextSize;
-  /** 人形（KayKit の人形の試し: KayKit・今の人形。確認用の機能が入の時だけ、設定の欄に出す。KayKit は序章の場面4だけに効く） */
+  /** 人形（KayKit の人形の試し: KayKit・新しい人形（つなぎ目の無い人形。src/render/doll.ts）・今の人形。確認用の機能が入の時だけ、設定の欄に出す。KayKit は序章の場面4だけに効く） */
   readonly puppetKind: PuppetKind;
 }
 
 export const TEXT_SIZES = ['small', 'medium', 'large'] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
-export const PUPPET_KINDS = ['kaykit', 'current'] as const;
+export const PUPPET_KINDS = ['kaykit', 'doll', 'current'] as const;
 export type PuppetKind = (typeof PUPPET_KINDS)[number];
 
 export const DEFAULT_SETTINGS: GameSettings = {
