@@ -138,7 +138,7 @@
         setCanvas(views.length * CW, CH);
         const vr = variants[Number(q.get('v') ?? 1)];
         for (const [i, [n, yaw]] of views.entries()) {
-          const p = make(lookOf(vr), true, yaw);
+          const p = make(lookOf(vr), true, yaw, undefined, Number(q.get('t') ?? 1.2));
           shot(p, i * CW, 0, CW, CH, Number(q.get('h') ?? 0.55), Number(q.get('cy') ?? 0.5));
           tag(n, i * CW, 0, CW, CH);
         }

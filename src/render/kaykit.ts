@@ -35,9 +35,15 @@ const DOLL_ARM_IN = 0.34;
 /** つなぎ目の無い人形の顔を、立つ時に上げる角度（ラジアン） */
 const DOLL_HEAD_UP = 0.12;
 /** つなぎ目の無い人形が立って待つ時の、肘のわずかな曲げ（ラジアン） */
-const DOLL_ELBOW = 0.22;
+const DOLL_ELBOW = 0.12;
 /** つなぎ目の無い人形が立って待つ時に、胸を張る角度（ラジアン） */
-const DOLL_CHEST_UP = 0.08;
+const DOLL_CHEST_UP = 0.03;
+/**
+ * つなぎ目の無い人形の、立って待つ時の自然体（ラジアン）。気をつけの姿勢に見えないように、
+ * 足を少し開き（legOpen）、片方の膝をゆるめる（kneeEase）。腕は少し後ろへ引き（armBack。手が前に出ないように）、体から少し離す（armOut）。
+ * 呼吸（breath。胸と肩が上下する）と、ゆっくりした重心の揺れ（sway）を足す
+ */
+const DOLL_IDLE = { legOpen: 0.085, kneeEase: 0.2, armBack: 0.07, armOut: 0.04, breath: 0.014, breathSpeed: 1.6, sway: 0.012, swaySpeed: 0.45 };
 
 /**
  * 見え方: plain 素材そのままのなめらかな陰影・toon 3段の陰と細い輪郭線（PR #40 の人形の描き方）。比べて toon を採った
@@ -1289,6 +1295,11 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     armR: boneByName(sanitized('upperarm.r')),
     foreL: boneByName(sanitized('lowerarm.l')),
     foreR: boneByName(sanitized('lowerarm.r')),
+    legL: boneByName(sanitized('upperleg.l')),
+    legR: boneByName(sanitized('upperleg.r')),
+    shinR: boneByName(sanitized('lowerleg.r')),
+    footL: boneByName(sanitized('foot.l')),
+    footR: boneByName(sanitized('foot.r')),
   };
   const root = boneByName('root');
   /**
@@ -1356,7 +1367,23 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
       rotateBone(B.foreL, AX, -DOLL_ELBOW * idleW);
       rotateBone(B.foreR, AX, -DOLL_ELBOW * idleW);
       // 胸をわずかに張る（見下ろすカメラで、肩掛けと後ろ髪の塊が猫背に見えないように）
-      rotateBone(B.chest, AX, -DOLL_CHEST_UP * idleW);
+      const I = DOLL_IDLE;
+      const breath = Math.sin(elapsed * I.breathSpeed);
+      const sway = Math.sin(elapsed * I.swaySpeed);
+      rotateBone(B.chest, AX, (-DOLL_CHEST_UP - breath * I.breath) * idleW);
+      rotateBone(B.spine, AZ, sway * I.sway * idleW);
+      for (const [arm, sx] of [[B.armL, 1], [B.armR, -1]] as const) {
+        rotateBone(arm, AX, (I.armBack + breath * I.breath * 0.6) * idleW);
+        rotateBone(arm, AZ, sx * (I.armOut - sway * I.sway * sx) * idleW);
+      }
+      // 足を開き、足の裏は床に平らなまま（脚を開いた分、足首を戻す）。右の膝をゆるめる（かかとが少し浮く）
+      for (const [leg, foot, sx] of [[B.legL, B.footL, 1], [B.legR, B.footR, -1]] as const) {
+        rotateBone(leg, AZ, sx * I.legOpen * idleW);
+        rotateBone(foot, AZ, -sx * I.legOpen * idleW);
+      }
+      rotateBone(B.legR, AX, -I.kneeEase * 0.5 * idleW);
+      rotateBone(B.shinR, AX, I.kneeEase * idleW);
+      rotateBone(B.footR, AX, -I.kneeEase * 0.5 * idleW);
     }
     // 座る・しゃがむ姿勢は素材の動きが作るので、ここでは上体・頭・腕だけ
     rotateBone(B.spine, AX, (p.bow ?? 0) * 0.5);
