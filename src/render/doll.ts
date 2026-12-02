@@ -1109,7 +1109,16 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
         // 体（肩・腕）より内に入らない
         const sr = surfaceRadius(body, c, d, 0.6 * u);
         const er = e.distanceTo(c);
-        return er < sr + 0.016 * u ? c.clone().addScaledVector(d, sr + 0.016 * u) : e;
+        const q = er < sr + 0.016 * u ? c.clone().addScaledVector(d, sr + 0.016 * u) : e;
+        // 肩の上など、横から測れない所でも、体から少し離す（太い体で肩が布を突き抜けないように）
+        const nn = new THREE.Vector3();
+        for (let it = 0; it < 3; it++) {
+          const dd = body.dist(q.x, q.y, q.z);
+          if (dd >= 0.018 * u) break;
+          body.normal(q.x, q.y, q.z, nn);
+          q.addScaledVector(nn, 0.018 * u - dd);
+        }
+        return q;
       },
       thick: 0.01 * u,
       color: (t, a, rim) => {
