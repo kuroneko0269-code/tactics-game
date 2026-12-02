@@ -35,7 +35,9 @@ const DOLL_ARM_IN = 0.34;
 /** つなぎ目の無い人形の顔を、立つ時に上げる角度（ラジアン） */
 const DOLL_HEAD_UP = 0.12;
 /** つなぎ目の無い人形が立って待つ時の、肘のわずかな曲げ（ラジアン） */
-const DOLL_ELBOW = 0.1;
+const DOLL_ELBOW = 0.22;
+/** つなぎ目の無い人形が立って待つ時に、胸を張る角度（ラジアン） */
+const DOLL_CHEST_UP = 0.08;
 
 /**
  * 見え方: plain 素材そのままのなめらかな陰影・toon 3段の陰と細い輪郭線（PR #40 の人形の描き方）。比べて toon を採った
@@ -1291,14 +1293,15 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
   const root = boneByName('root');
   /**
    * つなぎ目の無い人形の、腕を下ろした形（人形を作った時の姿勢）。立って待つ間は、素材の待機の動きの腕（少し開いて肘が曲がる）を使わず、この形に寄せる。
-   * 肘はわずかに曲げる（まっすぐ過ぎて棒に見えないように）
+   * 背骨・胸・頭・脚もまっすぐに戻す（待機の動きの前かがみと、膝を曲げて腰を落とした形が、猫背に見えるため）。肘は少し曲げる（まっすぐ過ぎて棒に見えないように）
    */
   const dollArmRest = doll
-    ? (['upperarm.l', 'upperarm.r', 'lowerarm.l', 'lowerarm.r', 'wrist.l', 'wrist.r'] as const).map((n) => {
+    ? (['upperarm.l', 'upperarm.r', 'lowerarm.l', 'lowerarm.r', 'wrist.l', 'wrist.r', 'hips', 'spine', 'chest', 'head', 'upperleg.l', 'upperleg.r', 'lowerleg.l', 'lowerleg.r', 'foot.l', 'foot.r'] as const).map((n) => {
         const b = boneByName(sanitized(n));
         return [b, b.quaternion.clone()] as const;
       })
     : [];
+  const dollHipsRest = B.hips.position.clone();
   /** 姿勢を重ねる骨の、元の回転（素材の動きが毎フレーム上書きするが、念のため重ねる前に戻す） */
   const overlayBones = Object.values(B);
   const rest = overlayBones.map((b) => b.quaternion.clone());
@@ -1349,8 +1352,11 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     const idleW = doll ? idle.getEffectiveWeight() : 0;
     if (idleW > 0) {
       for (const [b, q] of dollArmRest) b.quaternion.slerp(q, idleW);
+      B.hips.position.lerp(dollHipsRest, idleW);
       rotateBone(B.foreL, AX, -DOLL_ELBOW * idleW);
       rotateBone(B.foreR, AX, -DOLL_ELBOW * idleW);
+      // 胸をわずかに張る（見下ろすカメラで、肩掛けと後ろ髪の塊が猫背に見えないように）
+      rotateBone(B.chest, AX, -DOLL_CHEST_UP * idleW);
     }
     // 座る・しゃがむ姿勢は素材の動きが作るので、ここでは上体・頭・腕だけ
     rotateBone(B.spine, AX, (p.bow ?? 0) * 0.5);
