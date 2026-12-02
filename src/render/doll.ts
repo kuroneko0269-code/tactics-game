@@ -643,6 +643,7 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     hair: tone(look.hair.color),
     eye: tone(look.eye ?? 0x2a211c),
     mouth: tone(0xb07a6a),
+    capeUnder: tone(look.capelet?.color ?? look.shirt ?? look.skin).multiplyScalar(0.78),
   };
   const bodyColor = (p: THREE.Vector3, w: readonly (readonly [number, number])[]): THREE.Color => {
     const wOf = (...ids: number[]) => w.reduce((s, [i, x]) => s + (ids.includes(i) ? x : 0), 0);
@@ -654,7 +655,8 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
       if (p.y < F.hipY + 0.07 * u && p.y > F.hipY - 0.1 * u && wOf(I.hips, I.ulL, I.ulR) / tot > 0.5) return C.pants;
       return C.skin;
     }
-    if (head > 0.55 || p.y > F.shTop + 0.005 * u) return C.skin;
+    // 肩より上は首の回りだけ肌（肩の上の盛り上がりは服の色。肩掛けの縁から覗いても肌の点に見えないように）
+    if (head > 0.55 || (p.y > F.shTop + 0.005 * u && Math.hypot(p.x, p.z) < 0.075 * u * (look.body.neckWidth ?? 1))) return C.skin;
     if (hand > 0.5) return C.gloves;
     // 前腕の手首寄り（手袋）
     for (const a of arms) {
@@ -668,6 +670,8 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
       if (p.y < l.kn.y + 0.03 * u && wOf(l.ll, l.ft, l.tb, l.ul) / tot > 0.5) return C.boots;
     }
     if (p.y < F.hipY + 0.06 * u) return C.pants;
+    // 肩掛けに隠れる所（肩の上と、前の開き以外）は、肩掛けと同じ色（布の隙間から上着の色が覗いて、白いぎざぎざに見えないように）
+    if (look.capelet && p.y > F.shY - 0.05 * u && Math.abs(Math.atan2(p.x, p.z)) > 1.0) return C.capeUnder!;
     return C.shirt;
   };
 
@@ -729,9 +733,10 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
   for (const sx of [1, -1]) {
     const ex = sx * 0.145 * hh;
     // 小さく横長の目（下の縁が少し丸い）と、上のまぶたの線
-    decal(ellipseShape(ex, eyeY, 0.052 * hh, 0.03 * hh, 16, 0), C.eye, 0.003 * u);
-    decal(ellipseShape(ex + sx * 0.004 * hh, eyeY + 0.026 * hh, 0.066 * hh, 0.0085 * hh, 12, sx * -0.12), C.eye, 0.0035 * u);
-    decal(ellipseShape(ex + sx * 0.018 * hh, eyeY + 0.008 * hh, 0.011 * hh, 0.011 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
+    decal(ellipseShape(ex, eyeY, 0.05 * hh, 0.036 * hh, 16, 0), C.eye, 0.003 * u);
+    // 上のまぶたの線は、目の上の縁に細く載せ、目じりを少し上げる（重く垂れると眠そうに見えるため）
+    decal(ellipseShape(ex + sx * 0.006 * hh, eyeY + 0.034 * hh, 0.062 * hh, 0.007 * hh, 12, sx * 0.1), C.eye, 0.0035 * u);
+    decal(ellipseShape(ex + sx * 0.016 * hh, eyeY + 0.012 * hh, 0.012 * hh, 0.012 * hh, 8, 0), tone(0xf4ece0), 0.0045 * u);
     // 眉（細く、まっすぐ）
     decal(ellipseShape(ex + sx * 0.008 * hh, eyeY + 0.105 * hh, 0.06 * hh, 0.0095 * hh, 12, sx * 0.08), C.hair, 0.003 * u);
   }
@@ -779,37 +784,35 @@ function hairParts(look: DollLook, out: Builder, hc: THREE.Vector3, hh: number, 
     addP(ellipsoid(c, r, basis), k, c, Math.max(r.x, r.y, r.z));
   const lock = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, k: number) =>
     addP(roundCone(a, b, ra * hh, rb * hh), k * hh, a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2 + Math.max(ra, rb) * hh);
-  // 頭を覆う殻（頭蓋より一回り大きい。てっぺんは少し高く、後ろは少し張る）。生え際から下の顔の前と、首の前を引く
-  blob(at(0, 0.04, -0.02), v(0.445 * hh, 0.49 * hh, 0.47 * hh), 0.05 * hh);
-  blob(at(0, 0.16, -0.12), v(0.4 * hh, 0.36 * hh, 0.4 * hh), 0.08 * hh);
-  // 跳ねる毛先（大きな塊。てっぺん・後ろ・横へ）
-  lock(at(0.05, 0.36, 0.0), at(0.2, 0.55, -0.08), 0.17, 0.05, 0.08);
-  lock(at(-0.08, 0.36, -0.08), at(-0.18, 0.54, -0.22), 0.17, 0.05, 0.08);
-  lock(at(0.02, 0.22, -0.32), at(0.06, 0.26, -0.56), 0.16, 0.05, 0.08);
-  lock(at(-0.2, 0.18, -0.28), at(-0.36, 0.16, -0.48), 0.15, 0.05, 0.08);
-  lock(at(0.22, 0.16, -0.28), at(0.38, 0.1, -0.46), 0.15, 0.05, 0.08);
+  // 頭を覆う殻（頭蓋より一回り大きい。後ろの膨らみは控えめ）。生え際から下の顔の前と、首の前を引く
+  blob(at(0, 0.03, -0.03), v(0.45 * hh, 0.45 * hh, 0.46 * hh), 0.1 * hh);
+  blob(at(0, 0.1, -0.12), v(0.37 * hh, 0.31 * hh, 0.35 * hh), 0.14 * hh);
+  // 跳ねる毛先（てっぺんと後ろに、大きくゆるい塊を少しだけ。つなぎ目がくぼみに見えないよう、大きくなめらかにつなぐ）
+  lock(at(0.04, 0.34, -0.06), at(0.15, 0.46, -0.17), 0.14, 0.05, 0.15);
+  lock(at(-0.1, 0.32, -0.16), at(-0.2, 0.42, -0.32), 0.13, 0.05, 0.15);
+  lock(at(0.0, 0.2, -0.32), at(0.05, 0.18, -0.5), 0.14, 0.06, 0.15);
   const faceCut = ellipsoid(at(0, -0.32, 0.44), v(0.36 * hh, 0.5 * hh, 0.42 * hh));
   cap.cuts.push({ d: (x, y, z) => faceCut(x, y, z), k: 0.04 * hh });
   const neckCut = (_x: number, y: number, z: number) => smax(y - (hc.y - 0.18 * hh), hc.z - 0.22 * hh - z, 0.05 * hh);
   cap.cuts.push({ d: neckCut, k: 0.05 * hh });
   target = locks;
   // 横へ跳ねる毛先
-  lock(at(0.3, 0.2, 0.05), at(0.48, 0.12, 0.0), 0.13, 0.045, 0.07);
-  lock(at(-0.3, 0.22, 0.02), at(-0.49, 0.16, -0.06), 0.13, 0.045, 0.07);
-  // 前髪（額にかかる大きな房。眉の上まで。分け目は右寄りで、房の先は少し横へ流れる）
-  lock(at(0.04, 0.34, 0.3), at(0.12, 0.17, 0.43), 0.11, 0.03, 0.05);
-  lock(at(-0.1, 0.34, 0.3), at(-0.06, 0.15, 0.44), 0.11, 0.03, 0.05);
-  lock(at(-0.24, 0.3, 0.24), at(-0.3, 0.08, 0.39), 0.1, 0.03, 0.05);
-  lock(at(0.25, 0.3, 0.22), at(0.32, 0.12, 0.36), 0.09, 0.03, 0.05);
+  lock(at(0.3, 0.2, 0.04), at(0.47, 0.12, -0.02), 0.13, 0.05, 0.12);
+  lock(at(-0.3, 0.22, 0.02), at(-0.48, 0.15, -0.06), 0.13, 0.05, 0.12);
+  // 前髪（額を覆う。分け目は右寄りで、房は左へ流れる。いちばん長い房は眉の上まで。見下ろすカメラで目が隠れない長さ）
+  lock(at(0.18, 0.36, 0.24), at(0.28, 0.1, 0.4), 0.11, 0.025, 0.06);
+  lock(at(0.06, 0.38, 0.27), at(0.04, 0.06, 0.45), 0.12, 0.025, 0.06);
+  lock(at(-0.06, 0.38, 0.27), at(-0.15, 0.03, 0.45), 0.12, 0.025, 0.06);
+  lock(at(-0.18, 0.36, 0.22), at(-0.3, 0.05, 0.4), 0.11, 0.025, 0.06);
   // もみあげ（耳の前に下りる）
-  for (const sx of [1, -1]) lock(at(sx * 0.37, 0.1, 0.14), at(sx * 0.4, -0.24, 0.14), 0.09, 0.04, 0.06);
+  for (const sx of [1, -1]) lock(at(sx * 0.37, 0.1, 0.14), at(sx * 0.4, -0.24, 0.14), 0.09, 0.04, 0.08);
   // 耳の上と後ろを覆う横の髪（耳の上半分にかかる。1つのなめらかな塊）
-  for (const sx of [1, -1]) blob(at(sx * 0.38, -0.04, -0.12), v(0.12 * hh, 0.22 * hh, 0.2 * hh), 0.08 * hh);
+  for (const sx of [1, -1]) blob(at(sx * 0.38, -0.04, -0.12), v(0.12 * hh, 0.22 * hh, 0.2 * hh), 0.1 * hh);
   // えり足（後ろの下を1つの塊で覆い、うなじに2つのゆるい先を出す）
-  blob(at(0, -0.12, -0.33), v(0.34 * hh, 0.24 * hh, 0.16 * hh), 0.08 * hh);
-  lock(at(0.12, -0.15, -0.36), at(0.14, -0.42, -0.34), 0.12, 0.05, 0.08);
-  lock(at(-0.12, -0.15, -0.36), at(-0.13, -0.4, -0.33), 0.12, 0.05, 0.08);
-  const f = new Union(cap, locks, 0.08 * hh);
+  blob(at(0, -0.12, -0.32), v(0.33 * hh, 0.24 * hh, 0.15 * hh), 0.1 * hh);
+  lock(at(0.12, -0.15, -0.35), at(0.14, -0.4, -0.33), 0.11, 0.05, 0.1);
+  lock(at(-0.12, -0.15, -0.35), at(-0.13, -0.38, -0.32), 0.11, 0.05, 0.1);
+  const f = new Union(cap, locks, 0.1 * hh);
   const min = at(-0.75, -0.6, -0.8);
   const max = at(0.75, 0.75, 0.7);
   const s = surfaceNets(f, min, max, 0.014 * Math.max(1, hh / 0.5));
@@ -1032,6 +1035,8 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
       color: (t, a, rim) => {
         const o = openAt(t);
         const fromEdge = Math.min(Math.abs(a - o), Math.abs(Math.PI * 2 - o - a));
+        // 上の縁（肩掛けの下に隠れる）は布の色。白い縁が肩掛けから覗いて、ぎざぎざに見えないように
+        if (rim && t < 0.05) return coat;
         if (rim || t > 0.97 || trimBand(fromEdge, 0.04)) return trim;
         return coat;
       },
@@ -1124,6 +1129,8 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
       color: (t, a, rim) => {
         const o = openAt(t);
         const fromEdge = Math.min(Math.abs(a - o), Math.abs(Math.PI * 2 - o - a));
+        // 首の回りの上の縁は布の色（襟の下に隠れる所。白い縁が襟とぶつかって、ぎざぎざに見えないように）
+        if (rim && t < 0.05) return cape;
         if (rim || t > 0.95 || trimBand(fromEdge, 0.035)) return trim;
         return cape;
       },
@@ -1312,11 +1319,13 @@ function collar(ctx: ClothCtx, y0: number, y1: number, gap: number, thick: numbe
       const c = axis(t);
       const d = v(Math.sin(a), 0, Math.cos(a));
       // 首より一回り大きく、上へ少し開く
-      const r = Math.max(surfaceRadius(body, axis(0.2), d, 0.3 * u), 0.04 * u) + gap + 0.022 * u * t * t;
+      // 首の太さで測る（横は肩の盛り上がりに当たって、襟が肩の幅まで広がらないように、上限を付ける）
+      const r = THREE.MathUtils.clamp(surfaceRadius(body, axis(0.2), d, 0.3 * u), 0.04 * u, 0.062 * u * (ctx.F.b.neckWidth ?? 1)) + gap + 0.022 * u * t * t;
       return c.clone().addScaledVector(d, r);
     },
     thick,
-    color: (t, _a, rim) => (rim || t > 0.85 ? trim : color),
+    // 下の縁（肩掛けの下に隠れる）は布の色。白い縁は上の折り返しだけ
+    color: (t, _a, rim) => ((rim && t > 0.5) || t > 0.85 ? trim : color),
     weights: (_p, t) => [
       [I.chest!, 1 - 0.35 * t],
       [I.head!, 0.35 * t],
