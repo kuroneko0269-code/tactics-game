@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Direction } from '../core/geometry';
-import type { KayKitBase, KayKitHairShape, KayKitHead, KayKitLook, LookDefinition, LookItemSlot } from '../data/story/looks';
+import type { DollLook, KayKitBase, KayKitHairShape, KayKitHead, KayKitLook, LookDefinition, LookItemSlot } from '../data/story/looks';
 import { GESTURES } from '../data/story/stageDefs';
 import { FORELOCK_ROOT, hairParts } from './kaykitHair';
 import { BONE, customParts, finish, PART_CELLS, shinParts, type PartCell, type PartPiece } from './kaykitParts';
 import { buildModel } from './props';
+import { buildDoll, retargetClip } from './doll';
 import { YAW_OF, type Puppet, type PuppetPose } from './puppet';
 
 /**
@@ -27,6 +28,10 @@ const HEAD_SCALE = 0.66;
 /** 素材の体の高さ（頭を縮めた後の、髪のてっぺんまで）を、マスの上の人形の高さ（今の人形と同じ約 0.9）にする */
 const MODEL_HEIGHT = 1.98;
 const WORLD_HEIGHT = 0.9;
+/** つなぎ目の無い人形の、髪のてっぺんまでの高さ（KayKit のトウマとほぼ同じ） */
+const DOLL_WORLD_HEIGHT = 0.97;
+/** つなぎ目の無い人形の腕を、体の側へ寄せる角度（ラジアン） */
+const DOLL_ARM_IN = 0.34;
 
 /**
  * 見え方: plain 素材そのままのなめらかな陰影・toon 3段の陰と細い輪郭線（PR #40 の人形の描き方）。比べて toon を採った
@@ -1036,15 +1041,15 @@ function toonGradient(): THREE.DataTexture {
 }
 
 /** 輪郭線（toon の見え方）: 体を法線の向きに少し膨らませ、裏面だけを暗く塗る */
-function outlineMaterial(): THREE.MeshBasicMaterial {
+function outlineMaterial(width = 0.022): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: 0x140e0a, side: THREE.BackSide });
   m.onBeforeCompile = (shader) => {
     // outline（形の点ごとの値）で膨らませ方を変える（顔の前は 0。smoothFaceShading）
     shader.vertexShader =
       'attribute float outline;\n' +
-      shader.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize( objectNormal ) * 0.022 * outline;');
+      shader.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize( objectNormal ) * ' + width.toFixed(4) + ' * outline;');
   };
-  m.customProgramCacheKey = () => 'kaykit-outline';
+  m.customProgramCacheKey = () => `kaykit-outline-${width}`;
   return m;
 }
 
@@ -1094,142 +1099,26 @@ const BLOB_OPACITY = 0.34;
 let blobShape: THREE.BufferGeometry | undefined;
 
 /** KayKit の人形を作る。素材を読み込み済みで、見た目に kaykit がある時だけ使う */
-export function createKayKitPuppet(look: LookDefinition): Puppet {
-  if (!assets || !look.kaykit) throw new Error('KayKit の素材が読み込まれていないか、見た目に kaykit がありません');
+export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppet {
+  const doll = useDoll ? look.doll : undefined;
+  if (!assets || (!look.kaykit && !doll)) throw new Error('KayKit の素材が読み込まれていないか、見た目に kaykit がありません');
   const A = assets;
-  const k = look.kaykit;
+  const built = doll ? buildDollBody(A, doll) : buildKayKitBody(A, look.kaykit!);
+  const { rig, bones, skeleton, merged, headPivot, headScale, forelockBone, inverses } = built;
+  const height = doll ? (doll.body.height ?? 1) : (look.kaykit!.height ?? 1);
+  const widthScale = doll ? 1 : (look.kaykit!.width ?? 1);
+  const clipOf = (name: string) => {
+    const c = A.clips.get(name);
+    return c && doll ? retargetClip(c, built.legScale) : c;
+  };
 
-  // ---- 骨: 土台の体の骨を写す（骨だけ。形は下で作り直す） ----
-  const src = A.bodies[k.base];
-  const rig = cloneBones(src);
-  const bones = A.boneNames.map((name) => {
-    const b = rig.getObjectByName(name) as THREE.Bone | undefined;
-    if (!b) throw new Error(`KayKit の骨 ${name} が見つかりません`);
-    return b;
-  });
-  const inverses = A.boneInverses.map((m) => m.clone());
-  // 頭を縮める割合（人物ごとの倍率を掛ける。ユナは、頭と体の比を大人に少し近づける）
-  // 体だけを大きく・小さくする人物（bodyOnly）は、背丈と肩幅の倍率を頭に掛けない（頭はどの人物も同じ大きさ × headScale）
-  const headScale = HEAD_SCALE * (k.headScale ?? 1) / (k.bodyOnly ? (k.height ?? 1) : 1);
-  const headFlat = (k.bodyOnly ? 1 / (k.width ?? 1) : 1) * (k.headWidth ?? 1);
-  const headPivot = new THREE.Vector3().setFromMatrixPosition(A.boneInverses[BONE.head]!.clone().invert()).y;
-  const hairPieces = hairParts(k, { pivot: headPivot, scale: headScale });
-  // 前髪の1房の骨（頭の骨の子。生え際を軸に揺れて、うつむくと垂れる）。骨を付けた時の位置は、頭を縮めた後の生え際
-  const FORELOCK_BONE = bones.length;
-  let forelockBone: THREE.Bone | undefined;
-  if (hairPieces.some((p) => p.forelock)) {
-    const headBind = A.boneInverses[BONE.head]!.clone().invert();
-    const headBindQ = new THREE.Quaternion().setFromRotationMatrix(headBind);
-    const [rx, ry, rz] = FORELOCK_ROOT;
-    const at = new THREE.Vector3(rx * headScale * headFlat, headPivot + (ry - headPivot) * headScale, rz * headScale * headFlat);
-    const bind = new THREE.Matrix4().compose(at, headBindQ, new THREE.Vector3(1, 1, 1));
-    const local = headBind.clone().invert().multiply(bind);
-    forelockBone = new THREE.Bone();
-    forelockBone.name = 'forelock';
-    local.decompose(forelockBone.position, forelockBone.quaternion, forelockBone.scale);
-    bones[BONE.head]!.add(forelockBone);
-    bones.push(forelockBone);
-    inverses.push(bind.clone().invert());
-  }
-  const skeleton = new THREE.Skeleton(bones, inverses);
-  const boneMapOf = (mesh: THREE.SkinnedMesh) => mesh.skeleton.bones.map((b) => A.boneNames.indexOf(b.name));
-
-  // ---- 形: 体の部品 + 頭 + 自作の部品を1つにまとめる ----
-  const pieces: THREE.BufferGeometry[] = [];
-  const recolor = k.base === 'rogue' && (k.sleeves === 'rolled' || k.hands !== undefined);
-  src.traverse((o) => {
-    const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh) return;
-    const g = normalized(m.geometry, boneMapOf(m));
-    pieces.push(recolor ? recolorArms(g, k.sleeves === 'rolled', k.hands !== undefined) : g);
-  });
-  const headName = k.head ?? 'knight';
-  const head = normalized(A.heads[headName].geometry, boneMapOf(A.heads[headName]));
-  // 髪: 作者が頭と一体で作った髪（色の区画 1,0）を、kit の頭から取り出して使う（顔の頭の髪は外す。形を変える時は hair.shape）。
-  // Rogue の頭の耳飾り（3,0）は外す。Mage の頭の後ろの結い目（1,1）は髪の色にする。barbarian の頭はひげ（1,0）を残し、眉の塊だけを外す
-  dropCells(head, ['3,0']);
-  if (headName === 'barbarian') {
-    dropBrowBlocks(head);
-    if (k.beard === 'trim') trimBeard(head);
-  }
-  else dropCells(head, ['1,0', '1,1']);
-  const shell = normalized(A.heads[k.hair.kit].geometry, boneMapOf(A.heads[k.hair.kit]));
-  hairTieAsHair(shell);
-  pieces.push(hairShell(shell, headName === 'barbarian', k.hair.shape));
-  const face = k.face ?? {};
-  flattenNose(head);
-  flattenEyes(head);
-  dropHiddenFaces(head);
-  if (face.round) roundFace(head);
-  if (face.slim) slimFace(head, face.slim);
-  // 形を動かしたので、陰の向きを計り直す（同じ位置の点は向きをそろえ、輪郭線にすき間を作らない）。顔の前は、なめらかな丸い面の向きにする
-  smoothNormals(head);
-  smoothFaceShading(head);
-  pieces.push(head);
-  const surf = faceSurface(head);
-  const large = face.eyes === 'large';
-  const faceParts = [...eyeParts(surf, face.eyes ?? 'adult'), ...browParts(surf, face.brows ?? 'normal', large, face.browLift), ...(face.blush ? blushParts(surf) : []), ...(k.beard === 'paint' ? paintedBeardParts(surf) : [])];
-  for (const f of faceParts) {
-    const g = normalized(f.geometry, null);
-    // 顔に描いた目と眉にも、輪郭線を付けない
-    (g.attributes.outline as THREE.BufferAttribute).array.fill(0);
-    pieces.push(g);
-  }
-  // 脚の筒（長靴・巻き布）は、骨を付けた時の膝と足首の位置に合わせて作る
-  const bindAt = (name: string) => new THREE.Vector3().setFromMatrixPosition(A.boneInverses[A.boneNames.indexOf(sanitized(name))]!.clone().invert());
-  const legs = (['l', 'r'] as const).map((side) => ({
-    bone: side === 'l' ? BONE.lowerlegL : BONE.lowerlegR,
-    knee: bindAt(`lowerleg.${side}`),
-    ankle: bindAt(`foot.${side}`),
-  }));
-  for (const p of [...hairPieces, ...customParts(k), ...shinParts(k, legs)]) {
-    const g = normalized(p.geometry, null);
-    if (p.noOutline) (g.attributes.outline as THREE.BufferAttribute).array.fill(0);
-    if (p.forelock && forelockBone) {
-      const si = g.attributes.skinIndex as THREE.BufferAttribute;
-      for (let i = 0; i < si.count; i++) si.setX(i, FORELOCK_BONE);
-    }
-    pieces.push(g);
-  }
-  const merged = mergeGeometries(pieces)!;
-  for (const p of pieces) p.dispose();
-  // 腕と脚を細くする（骨の軸のまわりに、軸からの離れを縮める）
-  if (k.limbs !== undefined && k.limbs !== 1) {
-    const bindPos = (name: string) => new THREE.Vector3().setFromMatrixPosition(A.boneInverses[A.boneNames.indexOf(sanitized(name))]!.clone().invert());
-    const chains: [string, string][] = [];
-    for (const side of ['l', 'r']) {
-      chains.push([`upperarm.${side}`, `lowerarm.${side}`], [`lowerarm.${side}`, `wrist.${side}`], [`wrist.${side}`, `hand.${side}`]);
-      chains.push([`upperleg.${side}`, `lowerleg.${side}`], [`lowerleg.${side}`, `foot.${side}`]);
-    }
-    thinLimbs(
-      merged,
-      chains.map(([a, b]) => ({ bone: A.boneNames.indexOf(sanitized(a)), from: bindPos(a), to: bindPos(b) })),
-      k.limbs,
-    );
-  }
-  // 胴を細くする（腰・背骨・胸の骨に付く点を、体の縦の軸のまわりで、重さの割合だけ縮める。胴に付いた外套や前掛けも一緒に）
-  if (k.torso !== undefined && k.torso !== 1) {
-    const torsoBones = new Set([BONE.hips, BONE.spine, BONE.chest]);
-    const p = merged.attributes.position!;
-    const si = merged.attributes.skinIndex!;
-    const sw = merged.attributes.skinWeight!;
-    for (let i = 0; i < p.count; i++) {
-      let w = 0;
-      for (let c = 0; c < 4; c++) if (torsoBones.has(si.getComponent(i, c) as 1 | 2 | 3)) w += sw.getComponent(i, c);
-      if (w <= 0) continue;
-      const f = 1 + (k.torso - 1) * w;
-      p.setXYZ(i, p.getX(i) * f, p.getY(i), p.getZ(i) * f);
-    }
-  }
-  // 頭（頭の骨と前髪の骨に付く点）を、首の付け根から縮める
-  scaleHead(merged, headPivot, FORELOCK_BONE, headScale, headFlat);
-
-  const map = paletteTexture(k);
-  // 裏も描く（髪と頬のすき間から、髪の内側の代わりに輪郭線の黒が見えて、頬の横に黒い帯が出ていたため。トウマの短くした横の髪）
+  // 裏も描く（髪と頬のすき間から、髪の内側の代わりに輪郭線の黒が見えて、頬の横に黒い帯が出ていたため。トウマの短くした横の髪）。
+  // つなぎ目の無い人形は、点ごとの色で塗り、表だけを描く（布の裏は、内の面として形にある）
+  const map = doll ? null : paletteTexture(look.kaykit!);
   const material =
     shading.value === 'toon'
-      ? new THREE.MeshToonMaterial({ map, gradientMap: toonGradient(), side: THREE.DoubleSide })
-      : new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
+      ? new THREE.MeshToonMaterial(doll ? { vertexColors: true, gradientMap: toonGradient() } : { map, gradientMap: toonGradient(), side: THREE.DoubleSide })
+      : new THREE.MeshLambertMaterial(doll ? { vertexColors: true } : { map, side: THREE.DoubleSide });
   const mesh = new THREE.SkinnedMesh(merged, material);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
@@ -1238,7 +1127,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
   const materials: (THREE.MeshLambertMaterial | THREE.MeshToonMaterial)[] = [material];
   let lineMat: THREE.MeshBasicMaterial | undefined;
   if (shading.value === 'toon') {
-    lineMat = outlineMaterial();
+    lineMat = outlineMaterial(doll ? 0.017 : 0.022);
     const line = new THREE.SkinnedMesh(merged, lineMat);
     line.frustumCulled = false;
     line.raycast = () => {};
@@ -1251,16 +1140,15 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
   const body = new THREE.Group();
   group.add(body);
   group.userData.puppet = true;
-  const height = k.height ?? 1;
-  const scale = (WORLD_HEIGHT / MODEL_HEIGHT) * height;
-  rig.scale.set(scale * (k.width ?? 1), scale, scale * (k.width ?? 1));
+  const scale = ((doll ? DOLL_WORLD_HEIGHT : WORLD_HEIGHT) / built.modelHeight) * height;
+  rig.scale.set(scale * widthScale, scale, scale * widthScale);
   body.add(rig);
   blobShape ??= new THREE.CircleGeometry(0.2, 16);
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: BLOB_OPACITY, depthWrite: false });
   const blob = new THREE.Mesh(blobShape, shadowMat);
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.006;
-  blob.scale.setScalar(height * Math.min(1.3, k.width ?? 1));
+  blob.scale.setScalar(height * Math.min(1.3, widthScale));
   blob.raycast = () => {};
   blob.renderOrder = -1;
   group.add(blob);
@@ -1283,7 +1171,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
     back: anchorOn(boneByName('chest'), 0.05, 0.2, -0.42),
   };
   const defaults: Partial<Record<LookItemSlot, string>> = {};
-  for (const item of look.kaykit?.items ?? look.items ?? []) defaults[item.slot] = item.model;
+  for (const item of (doll ? undefined : look.kaykit?.items) ?? look.items ?? []) if (!doll || item.slot !== 'waist') defaults[item.slot] = item.model;
   let itemMaterials: THREE.MeshLambertMaterial[] = [];
   let opacity = 1;
   /** 手に物を持っているか（持っている手は、前へ少し上げて体の横へ出す。素材の立つ動きは手が体の前に寄り、持ち物が隠れるため） */
@@ -1324,7 +1212,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
   // ---- 動き ----
   const mixer = new THREE.AnimationMixer(rig);
   const action = (name: Clip, copy = false) => {
-    const clip = A.clips.get(name);
+    const clip = clipOf(name);
     if (!clip) throw new Error(`KayKit の動き ${name} が見つかりません`);
     // 同じ動きを別の役目にも使う時は写しを作る（three.js は、同じ動きには同じ再生を返すため。しゃがむ姿勢と、一回だけの拾う動き）
     const a = mixer.clipAction(copy ? clip.clone() : clip);
@@ -1455,8 +1343,10 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
     const armR = (p.armR ?? 0) * (1 - sitW * 0.7) + (!p.armR ? holding.hand : 0);
     rotateBone(B.armL, AX, -armL);
     rotateBone(B.armR, AX, -armR);
-    rotateBone(B.armL, AZ, (p.spreadL ?? 0) + (holding.handL >= 1 ? 0.5 : holding.handL ? 0.18 : 0));
-    rotateBone(B.armR, AZ, -(p.spreadR ?? 0) - (holding.hand >= 1 ? 0.5 : holding.hand ? 0.18 : 0));
+    // つなぎ目の無い人形は、素材の体より胴が細く腕が長いので、素材の動きのままでは腕が横へ開いて見える。肩から体の側へ寄せる
+    const armIn = doll ? DOLL_ARM_IN * (1 - sitW * 0.3) : 0;
+    rotateBone(B.armL, AZ, (p.spreadL ?? 0) + (holding.handL >= 1 ? 0.5 : holding.handL ? 0.18 : 0) - armIn);
+    rotateBone(B.armR, AZ, -(p.spreadR ?? 0) - (holding.hand >= 1 ? 0.5 : holding.hand ? 0.18 : 0) + armIn);
     rotateBone(B.foreL, AX, -Math.min(0.5, Math.max(0, armL) * 0.3));
     rotateBone(B.foreR, AX, -Math.min(0.5, Math.max(0, armR) * 0.3));
     // 体ごと: 浮く・後ろへずらす（マスの一辺が 1 の座標で）
@@ -1467,7 +1357,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
   /** 頭の上の位置（話者の印）を、骨の位置から見積もる（形の全部の点を動かして測ると重いため） */
   const box = new THREE.Box3();
   const tmpV = new THREE.Vector3();
-  const headTopOffset = (2.32 - headPivot) * headScale;
+  const headTopOffset = doll ? built.headTop - headPivot : (2.32 - headPivot) * headScale;
   const updateBounds = () => {
     rig.updateMatrixWorld(true);
     const inv = mesh.matrixWorld.clone().invert();
@@ -1496,7 +1386,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
    * 前髪の1房は、頭の前への傾きの一部を打ち消して、生え際から垂れる（うつむくと目元にかかる）。急に動かず、少し遅れて付いてくる
    */
   const headRestPos = B.head.position.clone();
-  const headBindQ = new THREE.Quaternion().setFromRotationMatrix(A.boneInverses[BONE.head]!.clone().invert()).invert();
+  const headBindQ = new THREE.Quaternion().setFromRotationMatrix(inverses[BONE.head]!.clone().invert()).invert();
   const forelockRestQ = forelockBone?.quaternion.clone();
   const upV = new THREE.Vector3();
   const fwdV = new THREE.Vector3();
@@ -1592,7 +1482,7 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
       const name = GESTURE_NAME.get(motion);
       const m = name ? GESTURE_CLIPS[name] : undefined;
       if (!m) return false;
-      const clip = A.clips.get(m.clip);
+      const clip = clipOf(m.clip);
       if (!clip) return false;
       oneShot?.action.stop();
       const a = mixer.clipAction(clip);
@@ -1623,6 +1513,172 @@ export function createKayKitPuppet(look: LookDefinition): Puppet {
   // 最初の姿勢（素材の動きは、少しでも時間を進めないと当たらない）
   apply(0, 1 / 60);
   return puppet;
+}
+
+
+interface BodyBuilt {
+  readonly rig: THREE.Object3D;
+  readonly bones: THREE.Bone[];
+  readonly inverses: THREE.Matrix4[];
+  readonly skeleton: THREE.Skeleton;
+  readonly merged: THREE.BufferGeometry;
+  readonly headPivot: number;
+  readonly headScale: number;
+  readonly forelockBone: THREE.Bone | undefined;
+  /** 髪のてっぺんまでの高さ（形の座標） */
+  readonly modelHeight: number;
+  readonly headTop: number;
+  /** 素材の動きの腰の上下に掛ける倍率（つなぎ目の無い人形だけ） */
+  readonly legScale: number;
+}
+
+/** つなぎ目の無い人形（src/render/doll.ts）の骨と形。骨は KayKit の骨の写しの長さだけを変える */
+function buildDollBody(A: Assets, d: DollLook): BodyBuilt {
+  const rig = cloneBones(A.bodies.rogue);
+  const bones = A.boneNames.map((name) => {
+    const b = rig.getObjectByName(name) as THREE.Bone | undefined;
+    if (!b) throw new Error(`KayKit の骨 ${name} が見つかりません`);
+    return b;
+  });
+  const built = buildDoll(d, rig, bones, (n) => {
+    const i = A.boneNames.indexOf(sanitized(n));
+    if (i < 0) throw new Error(`KayKit の骨 ${n} が見つかりません`);
+    return i;
+  });
+  rig.updateMatrixWorld(true);
+  const inverses = bones.map((b) => b.matrixWorld.clone().invert());
+  const skeleton = new THREE.Skeleton(bones, inverses);
+  return { rig, bones, inverses, skeleton, merged: built.geometry, headPivot: built.headPivot, headScale: 1, forelockBone: undefined, modelHeight: built.modelHeight, headTop: built.headTop, legScale: built.legScale };
+}
+
+/** KayKit の体の骨と形（体の部品・頭・自作の部品を1つにまとめる） */
+function buildKayKitBody(A: Assets, k: KayKitLook): BodyBuilt {
+  // ---- 骨: 土台の体の骨を写す（骨だけ。形は下で作り直す） ----
+  const src = A.bodies[k.base];
+  const rig = cloneBones(src);
+  const bones = A.boneNames.map((name) => {
+    const b = rig.getObjectByName(name) as THREE.Bone | undefined;
+    if (!b) throw new Error(`KayKit の骨 ${name} が見つかりません`);
+    return b;
+  });
+  const inverses = A.boneInverses.map((m) => m.clone());
+  // 頭を縮める割合（人物ごとの倍率を掛ける。ユナは、頭と体の比を大人に少し近づける）
+  // 体だけを大きく・小さくする人物（bodyOnly）は、背丈と肩幅の倍率を頭に掛けない（頭はどの人物も同じ大きさ × headScale）
+  const headScale = HEAD_SCALE * (k.headScale ?? 1) / (k.bodyOnly ? (k.height ?? 1) : 1);
+  const headFlat = (k.bodyOnly ? 1 / (k.width ?? 1) : 1) * (k.headWidth ?? 1);
+  const headPivot = new THREE.Vector3().setFromMatrixPosition(A.boneInverses[BONE.head]!.clone().invert()).y;
+  const hairPieces = hairParts(k, { pivot: headPivot, scale: headScale });
+  // 前髪の1房の骨（頭の骨の子。生え際を軸に揺れて、うつむくと垂れる）。骨を付けた時の位置は、頭を縮めた後の生え際
+  const FORELOCK_BONE = bones.length;
+  let forelockBone: THREE.Bone | undefined;
+  if (hairPieces.some((p) => p.forelock)) {
+    const headBind = A.boneInverses[BONE.head]!.clone().invert();
+    const headBindQ = new THREE.Quaternion().setFromRotationMatrix(headBind);
+    const [rx, ry, rz] = FORELOCK_ROOT;
+    const at = new THREE.Vector3(rx * headScale * headFlat, headPivot + (ry - headPivot) * headScale, rz * headScale * headFlat);
+    const bind = new THREE.Matrix4().compose(at, headBindQ, new THREE.Vector3(1, 1, 1));
+    const local = headBind.clone().invert().multiply(bind);
+    forelockBone = new THREE.Bone();
+    forelockBone.name = 'forelock';
+    local.decompose(forelockBone.position, forelockBone.quaternion, forelockBone.scale);
+    bones[BONE.head]!.add(forelockBone);
+    bones.push(forelockBone);
+    inverses.push(bind.clone().invert());
+  }
+  const skeleton = new THREE.Skeleton(bones, inverses);
+  const boneMapOf = (mesh: THREE.SkinnedMesh) => mesh.skeleton.bones.map((b) => A.boneNames.indexOf(b.name));
+
+  // ---- 形: 体の部品 + 頭 + 自作の部品を1つにまとめる ----
+  const pieces: THREE.BufferGeometry[] = [];
+  const recolor = k.base === 'rogue' && (k.sleeves === 'rolled' || k.hands !== undefined);
+  src.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    const g = normalized(m.geometry, boneMapOf(m));
+    pieces.push(recolor ? recolorArms(g, k.sleeves === 'rolled', k.hands !== undefined) : g);
+  });
+  const headName = k.head ?? 'knight';
+  const head = normalized(A.heads[headName].geometry, boneMapOf(A.heads[headName]));
+  // 髪: 作者が頭と一体で作った髪（色の区画 1,0）を、kit の頭から取り出して使う（顔の頭の髪は外す。形を変える時は hair.shape）。
+  // Rogue の頭の耳飾り（3,0）は外す。Mage の頭の後ろの結い目（1,1）は髪の色にする。barbarian の頭はひげ（1,0）を残し、眉の塊だけを外す
+  dropCells(head, ['3,0']);
+  if (headName === 'barbarian') {
+    dropBrowBlocks(head);
+    if (k.beard === 'trim') trimBeard(head);
+  }
+  else dropCells(head, ['1,0', '1,1']);
+  const shell = normalized(A.heads[k.hair.kit].geometry, boneMapOf(A.heads[k.hair.kit]));
+  hairTieAsHair(shell);
+  pieces.push(hairShell(shell, headName === 'barbarian', k.hair.shape));
+  const face = k.face ?? {};
+  flattenNose(head);
+  flattenEyes(head);
+  dropHiddenFaces(head);
+  if (face.round) roundFace(head);
+  if (face.slim) slimFace(head, face.slim);
+  // 形を動かしたので、陰の向きを計り直す（同じ位置の点は向きをそろえ、輪郭線にすき間を作らない）。顔の前は、なめらかな丸い面の向きにする
+  smoothNormals(head);
+  smoothFaceShading(head);
+  pieces.push(head);
+  const surf = faceSurface(head);
+  const large = face.eyes === 'large';
+  const faceParts = [...eyeParts(surf, face.eyes ?? 'adult'), ...browParts(surf, face.brows ?? 'normal', large, face.browLift), ...(face.blush ? blushParts(surf) : []), ...(k.beard === 'paint' ? paintedBeardParts(surf) : [])];
+  for (const f of faceParts) {
+    const g = normalized(f.geometry, null);
+    // 顔に描いた目と眉にも、輪郭線を付けない
+    (g.attributes.outline as THREE.BufferAttribute).array.fill(0);
+    pieces.push(g);
+  }
+  // 脚の筒（長靴・巻き布）は、骨を付けた時の膝と足首の位置に合わせて作る
+  const bindAt = (name: string) => new THREE.Vector3().setFromMatrixPosition(A.boneInverses[A.boneNames.indexOf(sanitized(name))]!.clone().invert());
+  const legs = (['l', 'r'] as const).map((side) => ({
+    bone: side === 'l' ? BONE.lowerlegL : BONE.lowerlegR,
+    knee: bindAt(`lowerleg.${side}`),
+    ankle: bindAt(`foot.${side}`),
+  }));
+  for (const p of [...hairPieces, ...customParts(k), ...shinParts(k, legs)]) {
+    const g = normalized(p.geometry, null);
+    if (p.noOutline) (g.attributes.outline as THREE.BufferAttribute).array.fill(0);
+    if (p.forelock && forelockBone) {
+      const si = g.attributes.skinIndex as THREE.BufferAttribute;
+      for (let i = 0; i < si.count; i++) si.setX(i, FORELOCK_BONE);
+    }
+    pieces.push(g);
+  }
+  const merged = mergeGeometries(pieces)!;
+  for (const p of pieces) p.dispose();
+  // 腕と脚を細くする（骨の軸のまわりに、軸からの離れを縮める）
+  if (k.limbs !== undefined && k.limbs !== 1) {
+    const bindPos = (name: string) => new THREE.Vector3().setFromMatrixPosition(A.boneInverses[A.boneNames.indexOf(sanitized(name))]!.clone().invert());
+    const chains: [string, string][] = [];
+    for (const side of ['l', 'r']) {
+      chains.push([`upperarm.${side}`, `lowerarm.${side}`], [`lowerarm.${side}`, `wrist.${side}`], [`wrist.${side}`, `hand.${side}`]);
+      chains.push([`upperleg.${side}`, `lowerleg.${side}`], [`lowerleg.${side}`, `foot.${side}`]);
+    }
+    thinLimbs(
+      merged,
+      chains.map(([a, b]) => ({ bone: A.boneNames.indexOf(sanitized(a)), from: bindPos(a), to: bindPos(b) })),
+      k.limbs,
+    );
+  }
+  // 胴を細くする（腰・背骨・胸の骨に付く点を、体の縦の軸のまわりで、重さの割合だけ縮める。胴に付いた外套や前掛けも一緒に）
+  if (k.torso !== undefined && k.torso !== 1) {
+    const torsoBones = new Set([BONE.hips, BONE.spine, BONE.chest]);
+    const p = merged.attributes.position!;
+    const si = merged.attributes.skinIndex!;
+    const sw = merged.attributes.skinWeight!;
+    for (let i = 0; i < p.count; i++) {
+      let w = 0;
+      for (let c = 0; c < 4; c++) if (torsoBones.has(si.getComponent(i, c) as 1 | 2 | 3)) w += sw.getComponent(i, c);
+      if (w <= 0) continue;
+      const f = 1 + (k.torso - 1) * w;
+      p.setXYZ(i, p.getX(i) * f, p.getY(i), p.getZ(i) * f);
+    }
+  }
+  // 頭（頭の骨と前髪の骨に付く点）を、首の付け根から縮める
+  scaleHead(merged, headPivot, FORELOCK_BONE, headScale, headFlat);
+
+  return { rig, bones, inverses, skeleton, merged, headPivot, headScale, forelockBone, modelHeight: MODEL_HEIGHT, headTop: 2.32, legScale: 1 };
 }
 
 /** three.js の glTF の読み込みは、骨の名前の「.」を取り除く（upperarm.l → upperarml） */

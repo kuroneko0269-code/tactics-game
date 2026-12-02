@@ -79,6 +79,11 @@ export interface LookDefinition {
    */
   readonly kaykit?: KayKitLook;
   /**
+   * つなぎ目の無い人形（人形の工房 その5。src/render/doll.ts）の見た目。設定の「人形：新しい人形」の時、場面4で使う。
+   * 骨と動きは KayKit のまま（骨の長さだけを体つきに合わせる）。今は序章の場面4のトウマだけ
+   */
+  readonly doll?: DollLook;
+  /**
    * 顔の絵（台詞の枠の顔の丸）。public/portraits/<picture>.webp（発注者の立ち絵から scripts/portraits-prepare.py で切り抜く）。
    * KayKit の人形を見せている場面（序章の場面4）でだけ、人形を写した顔の代わりに使う
    */
@@ -707,3 +712,59 @@ export const KAYKIT_TRIAL_SCENES: readonly string[] = ['home'];
 
 /** ここにない人物のふつうの見た目 */
 export const DEFAULT_LOOK: LookDefinition = { body: 0x7a6c5c, accent: 0xa89a80, hair: 0x3a3028, hairStyle: 'short' };
+
+/**
+ * つなぎ目の無い人形の体つき（src/render/doll.ts）。頭身（全身の高さ ÷ 頭の高さ）を決め、ほかは倍率（1 がふつう）。
+ * 全身の高さはどの頭身でも同じ。頭身を上げると、頭が小さくなり、体が大きくなる
+ */
+export interface DollBody {
+  /** 頭身（例: 3.5・4・4.5） */
+  readonly heads: number;
+  /** 頭の大きさ（頭身で決めた大きさに掛ける） */
+  readonly head?: number;
+  /** 首の長さ・太さ */
+  readonly neck?: number;
+  readonly neckWidth?: number;
+  /** 肩幅 */
+  readonly shoulders?: number;
+  /** 胴の長さ・厚み（前後）・横幅 */
+  readonly torso?: number;
+  readonly depth?: number;
+  readonly girth?: number;
+  /** 腕と脚の長さ・太さ */
+  readonly armLength?: number;
+  readonly armWidth?: number;
+  readonly legLength?: number;
+  readonly legWidth?: number;
+  /** 手と足の大きさ */
+  readonly hand?: number;
+  readonly foot?: number;
+  /** 全身の高さの倍率（子どもの体など） */
+  readonly height?: number;
+}
+
+/** つなぎ目の無い人形の見た目（体つき・色・髪・服）。服の部品は、残った境目を覆う所に重ねる */
+export interface DollLook {
+  readonly body: DollBody;
+  readonly skin: number;
+  readonly hair: { readonly style: 'touma'; readonly color: number };
+  /** 目の色（省くと焦げ茶） */
+  readonly eye?: number;
+  /** 体に塗る服の色（上着・ズボン・手袋・長靴） */
+  readonly shirt: number;
+  readonly pants: number;
+  readonly gloves?: number;
+  readonly boots?: number;
+  /** 長靴の折り返し・手袋の口の色（省くと長靴・手袋と同じ） */
+  readonly cuff?: number;
+  /** 膝の下までの外套（前が開く）・肘までの肩の外套・高い襟・縁取りと印の色 */
+  readonly coat?: { readonly color: number; readonly trim: number };
+  readonly capelet?: { readonly color: number; readonly trim: number; readonly emblem?: boolean };
+  /** 帯・斜めの革帯・腰の剣・上着のすそ（帯の下に垂れる） */
+  readonly belt?: number;
+  readonly baldric?: number;
+  readonly sword?: boolean;
+  readonly tunic?: boolean;
+  /** 服を着せない（体だけを見せる写真のため） */
+  readonly nude?: boolean;
+}

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>人形の工房 その5</title>
+    <style>
+      body { margin: 0; background: #1b1b20; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="out"></canvas>
+    <script type="module">
+      // 人形の工房 その5: つなぎ目の無い人形の案（A・B・C）を写真に撮る、開発用サーバーだけで開くページ（scripts/doll-workshop.mjs）。
+      // ?who=touma &round=往復 &kind=views（絵・KayKit・案の4つの向き）| nude（体だけ）| small（スマホの大きさ）| motion（歩く・座る・うつむく）| check（関節を大きく曲げた姿）
+      import * as THREE from 'three';
+      import { createKayKitPuppet, loadKayKit } from '/src/render/kaykit.ts';
+      import { LOOKS } from '/src/data/story/looks.ts';
+      import { GESTURES } from '/src/data/story/stageDefs.ts';
+      import { playGesture } from '/src/render/motion.ts';
+      import { createTweens } from '/src/render/tweens.ts';
+      import { VARIANTS, TOUMA_DOLL } from '/scripts/doll-workshop-variants.js';
+
+      const q = new URLSearchParams(location.search);
+      const who = q.get('who') ?? 'touma';
+      const kind = q.get('kind') ?? 'views';
+      const round = q.get('round') ?? '1';
+      const NAMES = { touma: 'トウマ' };
+      const BASE = { touma: TOUMA_DOLL };
+      const variants = VARIANTS[who][round];
+      const dollOf = (vr, extra = {}) => {
+        const b = BASE[who];
+        const d = vr.doll ?? {};
+        return { ...b, ...d, ...extra, body: { ...b.body, ...(d.body ?? {}) } };
+      };
+      const lookOf = (vr, extra) => ({ ...LOOKS[who], doll: dollOf(vr, extra) });
+      await loadKayKit();
+
+      const out = document.getElementById('out');
+      const ctx = out.getContext('2d');
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setPixelRatio(window.devicePixelRatio);
+      const scene = new THREE.Scene();
+      const hemi = new THREE.HemisphereLight(0xe8ecff, 0x6a5a4a, 1.6);
+      const sun = new THREE.DirectionalLight(0xfff0dc, 2.2);
+      sun.position.set(1.2, 2.5, 4);
+      scene.add(hemi, sun);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x6a5e4c }));
+      ground.rotation.x = -Math.PI / 2;
+
+      const dpr = window.devicePixelRatio;
+      const setCanvas = (W, H) => {
+        out.width = W * dpr;
+        out.height = H * dpr;
+        out.style.width = `${W}px`;
+        out.style.height = `${H}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#16161a';
+        ctx.fillRect(0, 0, W, H);
+      };
+      const label = (text, x, y, size = 20, color = '#e8e2d0') => {
+        ctx.fillStyle = color;
+        ctx.font = `bold ${size}px sans-serif`;
+        ctx.fillText(text, x, y);
+      };
+      /** 人形を作って、t 秒まで動かす（setup で姿勢や仕草を与える） */
+      const make = (look, doll, yaw, setup, until = 1.2) => {
+        const p = createKayKitPuppet(look, doll);
+        p.setYaw(yaw);
+        const tweens = createTweens();
+        setup?.(p, tweens);
+        let t = 0;
+        while (t < until) {
+          t += 1 / 30;
+          tweens.update(1 / 30);
+          p.update(t);
+        }
+        return p;
+      };
+      const bonesOf = (p) => {
+        const m = new Map();
+        p.group.traverse((o) => o.isBone && m.set(o.name, o));
+        return m;
+      };
+      /** 1つの画を描く（正射影。高さ h の範囲を、画の高さに合わせる） */
+      const shot = (p, x, y, w, h, viewH = 1.12, cy = 0.5, cam) => {
+        renderer.setSize(w, h);
+        scene.add(p.group);
+        let camera = cam;
+        if (!camera) {
+          const half = viewH / 2;
+          camera = new THREE.OrthographicCamera((-half * w) / h, (half * w) / h, half, -half, 0.01, 50);
+          camera.position.set(0, cy, 10);
+          camera.lookAt(0, cy, 0);
+        }
+        renderer.render(scene, camera);
+        ctx.drawImage(renderer.domElement, x, y, w, h);
+        scene.remove(p.group);
+      };
+      const tag = (text, x, y, w, h) => {
+        ctx.font = '13px sans-serif';
+        const tw = ctx.measureText(text).width;
+        ctx.fillStyle = '#000a';
+        ctx.fillRect(x + 4, y + h - 22, tw + 10, 19);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(text, x + 9, y + h - 8);
+      };
+
+      if (kind === 'views') {
+        // 列: 絵・KayKit・A・B・C、行: 正面・斜め前・横・後ろ
+        scene.background = new THREE.Color(0x9a9080);
+        const CW = 230, CH = 330, HEAD = 40, LW = 64;
+        const views = [['正面', 0], ['斜め前', 0.7], ['横', Math.PI / 2], ['後ろ', Math.PI]];
+        const cols = [{ name: '立ち絵' }, { name: 'KayKit（今）', kk: true }, ...variants.map((vr) => ({ name: `${vr.name}　${vr.note}`, vr }))];
+        const W = LW + cols.length * CW;
+        const H = HEAD + views.length * CH;
+        setCanvas(W, H);
+        const img = new Image();
+        img.src = `/art/characters/${who}.png`;
+        await img.decode();
+        cols.forEach((c, ci) => label(c.name, LW + ci * CW + 8, 28, 18, c.vr ? '#ffe9a8' : '#e8e2d0'));
+        views.forEach(([vn], ri) => label(vn, 6, HEAD + ri * CH + CH / 2, 15));
+        // 絵（人物の範囲を1行の高さに合わせて、1行目に大きく）
+        ctx.drawImage(img, 120, 40, 784, 1460, LW + 10, HEAD + 4, CW - 20, (CW - 20) * 1460 / 784);
+        for (const [ci, c] of cols.entries()) {
+          if (!c.vr && !c.kk) continue;
+          for (const [ri, [, yaw]] of views.entries()) {
+            const p = c.kk ? make(LOOKS[who], false, yaw) : make(lookOf(c.vr), true, yaw);
+            shot(p, LW + ci * CW, HEAD + ri * CH, CW, CH, 1.12, 0.5);
+          }
+        }
+      } else if (kind === 'zoom') {
+        // 寄せた写真（自分で点検する用）: B の案の、胸から膝を4つの向きで
+        scene.background = new THREE.Color(0x9a9080);
+        const CW = 420, CH = 520;
+        const views = [['正面', 0], ['斜め前', 0.7], ['横', Math.PI / 2], ['後ろ', Math.PI], ['斜め後ろ', -2.4]];
+        setCanvas(views.length * CW, CH);
+        const vr = variants[Number(q.get('v') ?? 1)];
+        for (const [i, [n, yaw]] of views.entries()) {
+          const p = make(lookOf(vr), true, yaw);
+          shot(p, i * CW, 0, CW, CH, Number(q.get('h') ?? 0.55), Number(q.get('cy') ?? 0.5));
+          tag(n, i * CW, 0, CW, CH);
+        }
+      } else if (kind === 'nude') {
+        // 体だけ（服と髪の色を外す）: 正面・横・後ろ・ひじとひざを曲げた姿（正面と横）
+        scene.background = new THREE.Color(0x9a9080);
+        const CW = 200, CH = 300, HEAD = 40;
+        const poses = [['正面', 0], ['横', Math.PI / 2], ['後ろ', Math.PI], ['曲げる（斜め前）', 0.7, 'bend'], ['曲げる（横）', Math.PI / 2, 'bend']];
+        const W = poses.length * CW;
+        const H = HEAD + variants.length * CH;
+        setCanvas(W, H);
+        for (const [vi, vr] of variants.entries()) {
+          for (const [pi, [pn, yaw, mode]] of poses.entries()) {
+            const p = make(lookOf(vr, { nude: true }), true, yaw);
+            if (mode === 'bend') bend(p);
+            shot(p, pi * CW, HEAD + vi * CH, CW, CH, 1.12, 0.5);
+            if (vi === 0) label(pn, pi * CW + 8, 28, 16);
+            if (pi === 0) label(`${vr.name} ${vr.note}`, 8, HEAD + vi * CH + 22, 16, '#ffe9a8');
+          }
+        }
+      } else if (kind === 'small') {
+        // スマホに映る大きさ（場面4の縦向きで、背丈およそ 130 px）。KayKit と A・B・C を、夕方の部屋の光で
+        scene.background = new THREE.Color(0x5a4636);
+        scene.add(ground);
+        const { TIMES_OF_DAY } = await import('/src/data/lighting.ts');
+        const { applyLighting } = await import('/src/render/lighting.ts');
+        applyLighting(scene, { hemi, sun }, TIMES_OF_DAY['夕方'], undefined, 0.7);
+        const lamp = new THREE.PointLight(0xffb070, 2.2, 6, 1.4);
+        lamp.position.set(1.2, 1.4, 1.6);
+        scene.add(lamp);
+        const CW = 110, CH = 170, HEAD = 26;
+        const cols = [{ name: 'KayKit', kk: true }, ...variants.map((vr) => ({ name: vr.name, vr }))];
+        const views = [0.55, 2.5];
+        const W = cols.length * views.length * CW;
+        setCanvas(W, HEAD + CH);
+        const camera = new THREE.PerspectiveCamera(20, CW / CH, 0.05, 100);
+        const e = THREE.MathUtils.degToRad(35);
+        camera.position.set(0, 0.42 + Math.sin(e) * 3.3, Math.cos(e) * 3.3);
+        camera.lookAt(0, 0.42, 0);
+        for (const [ci, c] of cols.entries()) {
+          label(c.name, ci * views.length * CW + 6, 19, 14, c.vr ? '#ffe9a8' : '#e8e2d0');
+          for (const [vi, yaw] of views.entries()) {
+            const p = c.kk ? make(LOOKS[who], false, yaw) : make(lookOf(c.vr), true, yaw);
+            shot(p, (ci * views.length + vi) * CW, HEAD, CW, CH, 0, 0, camera);
+          }
+        }
+      } else if (kind === 'motion' || kind === 'check') {
+        scene.background = new THREE.Color(0x9a9080);
+        scene.add(ground);
+        const stool = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), new THREE.MeshLambertMaterial({ color: 0x6a4a34 }));
+        const CW = 210, CH = 290, HEAD = 40;
+        const poses =
+          kind === 'motion'
+            ? [
+                ['歩く（斜め前）', 0.7, 'walk', 0.32],
+                ['歩く（横）', Math.PI / 2, 'walk', 0.32],
+                ['座る（斜め前）', 0.7, 'sit'],
+                ['座る（横）', Math.PI / 2, 'sit'],
+                ['うつむく', 0.35, 'bow'],
+              ]
+            : [
+                ['歩く（横）', Math.PI / 2, 'walk', 0.05],
+                ['歩く（後ろ）', Math.PI * 0.85, 'walk', 0.32],
+                ['座る（横）', Math.PI / 2, 'sit'],
+                ['しゃがむ', 0.7, 'crouch'],
+                ['拾う', Math.PI / 2, 'pickup'],
+                ['腕を上げる', 0.5, 'arms'],
+              ];
+        const W = poses.length * CW;
+        const H = HEAD + variants.length * CH;
+        setCanvas(W, H);
+        for (const [vi, vr] of variants.entries()) {
+          for (const [pi, [pn, yaw, mode, phase]] of poses.entries()) {
+            const look = lookOf(vr);
+            let p;
+            if (mode === 'walk') {
+              p = make(look, true, yaw, (pp) => pp.setMoving(true), 1.5 + (phase ?? 0));
+            } else if (mode === 'sit') {
+              p = make(look, true, yaw, (pp) => pp.setPose({ sit: 1 }), 2.5);
+            } else if (mode === 'bow') {
+              p = make(look, true, yaw, (pp, tw) => void playGesture(tw, pp, GESTURES['うつむく'], {}), GESTURES['うつむく'].seconds * 0.5);
+            } else if (mode === 'crouch') {
+              p = make(look, true, yaw, (pp) => pp.setPose({ drop: 0.3 }), 2);
+            } else if (mode === 'pickup') {
+              p = make(look, true, yaw, (pp, tw) => void playGesture(tw, pp, GESTURES['拾う'], {}), GESTURES['拾う'].seconds * 0.45);
+            } else {
+              p = make(look, true, yaw, (pp) => pp.setPose({ armL: 2.6, armR: 1.4, spreadR: 0.4 }), 2);
+            }
+            // 座る時は、腰の高さに台を置く（素材の動きは椅子に腰掛ける高さ）
+            if (mode === 'sit') {
+              p.group.updateMatrixWorld(true);
+              const bones = bonesOf(p);
+              const hp = new THREE.Vector3().setFromMatrixPosition(bones.get('hips').matrixWorld);
+              const seat = hp.y - 0.05;
+              stool.scale.set(0.9, seat, 0.9);
+              stool.position.set(hp.x - Math.sin(yaw) * 0.04, seat / 2, hp.z - Math.cos(yaw) * 0.04);
+              stool.rotation.y = yaw;
+              scene.add(stool);
+            }
+            shot(p, pi * CW, HEAD + vi * CH, CW, CH, 1.12, 0.5);
+            scene.remove(stool);
+            if (vi === 0) label(pn, pi * CW + 8, 28, 15);
+            if (pi === 0) label(`${vr.name} ${vr.note}`, 8, HEAD + vi * CH + 22, 15, '#ffe9a8');
+          }
+        }
+      }
+
+      /** ひじとひざを曲げた姿（骨を直接回す。素材の動きの後に重ねる） */
+      function bend(p) {
+        const b = bonesOf(p);
+        const X = new THREE.Vector3(1, 0, 0);
+        const Z = new THREE.Vector3(0, 0, 1);
+        // 体の向きの軸のまわりに回す（親の回りを打ち消す）
+        const rot = (name, axis, a) => {
+          p.group.updateMatrixWorld(true);
+          const bone = b.get(name);
+          const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+          const gq = p.group.getWorldQuaternion(new THREE.Quaternion());
+          const ax = axis.clone().applyQuaternion(gq);
+          const r = new THREE.Quaternion().setFromAxisAngle(ax, a);
+          bone.quaternion.premultiply(pq.clone().invert().multiply(r).multiply(pq));
+        };
+        // 右腕: 前へ上げて、ひじを直角に曲げる。左腕: 横へ開いて、ひじを曲げる。右ひざ: 前へ上げて直角に。左ひざ: 少し曲げる
+        rot('upperarmr', X, -0.5);
+        rot('lowerarmr', X, -1.6);
+        rot('upperarml', Z, 0.7);
+        rot('lowerarml', Z, 1.5);
+        rot('upperlegr', X, -1.1);
+        rot('lowerlegr', X, 1.7);
+        rot('lowerlegl', X, 0.5);
+        p.group.updateMatrixWorld(true);
+      }
+      document.title = `${NAMES[who]} ${kind} ${round}`;
+      window.done = true;
+    </script>
+  </body>
+</html>
