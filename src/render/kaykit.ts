@@ -1374,7 +1374,7 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
       rotateBone(B.spine, AZ, sway * I.sway * idleW);
       for (const [arm, sx] of [[B.armL, 1], [B.armR, -1]] as const) {
         rotateBone(arm, AX, (I.armBack + breath * I.breath * 0.6) * idleW);
-        rotateBone(arm, AZ, sx * (I.armOut - sway * I.sway * sx) * idleW);
+        rotateBone(arm, AZ, sx * (I.armOut + (doll?.body.armOut ?? 0) - sway * I.sway * sx) * idleW);
       }
       // 足を開き、足の裏は床に平らなまま（脚を開いた分、足首を戻す）。右の膝をゆるめる（かかとが少し浮く）
       for (const [leg, foot, sx] of [[B.legL, B.footL, 1], [B.legR, B.footR, -1]] as const) {
@@ -1399,7 +1399,7 @@ export function createKayKitPuppet(look: LookDefinition, useDoll = false): Puppe
     rotateBone(B.armL, AX, -armL);
     rotateBone(B.armR, AX, -armR);
     // つなぎ目の無い人形は、素材の体より胴が細く腕が長いので、素材の動きのままでは腕が横へ開いて見える。肩から体の側へ寄せる
-    const armIn = doll ? DOLL_ARM_IN * (1 - sitW * 0.3) * (1 - idleW) : 0;
+    const armIn = doll ? (DOLL_ARM_IN - (doll.body.armOut ?? 0)) * (1 - sitW * 0.3) * (1 - idleW) : 0;
     rotateBone(B.armL, AZ, (p.spreadL ?? 0) + (holding.handL >= 1 ? 0.5 : holding.handL ? 0.18 : 0) - armIn);
     rotateBone(B.armR, AZ, -(p.spreadR ?? 0) - (holding.hand >= 1 ? 0.5 : holding.hand ? 0.18 : 0) + armIn);
     rotateBone(B.foreL, AX, -Math.min(0.5, Math.max(0, armL) * 0.3));

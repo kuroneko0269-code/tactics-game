@@ -334,20 +334,42 @@ const MOTHER_DOLL: DollLook = {
   apron: { color: 0xceb8a4, length: 'ankle', bib: true, tie: true },
 };
 const FATHER_DOLL: DollLook = {
-  // がっしりした大人の体。ズボンはふくらんでいるので脚は太め
-  body: { heads: 4.3, height: 1.06, girth: 1.3, chest: 1.22, hips: 0.84, waist: 1.2, depth: 1.28, armWidth: 1.5, legWidth: 1.3, trousers: 1.35, shoulders: 1.2, neckWidth: 1.4, hand: 1.15 },
-  skin: 0xe4bda3,
-  hair: { style: 'father', color: 0x74645e },
+  // がっしりした大人の男の体（2026-12-03 立ち絵に寄せた: 広く四角い肩・厚い胸・細い腰回り・太い首・大きな手・四角いあご）
+  body: {
+    heads: 4.4,
+    height: 1.06,
+    girth: 1.3,
+    chest: 1.3,
+    hips: 0.76,
+    waist: 1.0,
+    depth: 1.28,
+    armLength: 1.04,
+    armWidth: 1.75,
+    legWidth: 1.3,
+    trousers: 1.55,
+    shoulders: 1.42,
+    squareShoulders: 1,
+    neckWidth: 1.6,
+    hand: 1.3,
+    jaw: 1,
+    armOut: 0.12,
+  },
+  skin: 0xd9ab8c,
+  hair: { style: 'father', color: 0x8a8480 },
   eye: 0x3a3230,
-  face: { eyes: 'narrow', brows: 1.5, beard: true },
-  shirt: 0xc4b8a2,
+  face: { eyes: 'narrow', brows: 2.2, browLow: 1, beard: true, beardColor: 0x6e6862 },
+  shirt: 0xd6ccb8,
   pants: 0x5a4e46,
   boots: 0x6e5a4e,
   sleeves: 'rolled',
   // 膝の下から足首の上まで巻き布
   legs: { pantsEnd: 0.14, bootTop: 0.86, wraps: 0x6a5648 },
-  vest: 0x6e5448,
+  vest: 0x6a4a3a,
+  vestShape: { length: 0.22, open: 1, thick: 0.018 },
   sash: 0x5a5550,
+  sashShape: { width: 0.12, tail: 0.42 },
+  // 前の開いた立ち襟
+  shirtCollar: true,
   tunic: true,
 };
 
@@ -823,12 +845,18 @@ export interface DollBody {
   readonly legWidth?: number;
   /** 手と足の大きさ */
   readonly hand?: number;
+  /** 腕を体から離す角度（ラジアン。0 がふつう。胴の太い人や、厚い服を重ねた人で、手が服に埋まらないように） */
+  readonly armOut?: number;
   readonly foot?: number;
   /** 全身の高さの倍率（子どもの体など） */
   readonly height?: number;
   /** 胸（肋骨）の幅・腰（骨盤と尻）の幅（girth に掛ける。がっしりした男は胸を広く、腰を狭く） */
   readonly chest?: number;
   readonly hips?: number;
+  /** あごの張り（0 がふつう。大きいほど、えらの張った四角いあご。大人の男） */
+  readonly jaw?: number;
+  /** 肩の張り（0 がふつう。大きいほど、肩の上が平らで四角い。大人の男） */
+  readonly squareShoulders?: number;
   /** くびれの太さ（1 がふつう。大きいほど、胴がまっすぐに見える） */
   readonly waist?: number;
   /** ズボンのふくらみ（腿と膝を太くする。すねは legWidth のまま） */
@@ -847,7 +875,17 @@ export interface DollLook {
    * 顔: eyes は目の形（省くとトウマの涼しい目。large 大きく丸い目とまつ毛・soft 柔らかく細めた目・narrow 細く鋭い目）、
    * blush 頬の赤み、smile ほほえむ口、brows 眉の太さ（1 がふつう）、beard ひげ（短く整えたあごひげと口ひげ。髪の色）
    */
-  readonly face?: { readonly eyes?: 'large' | 'soft' | 'narrow'; readonly blush?: boolean; readonly smile?: boolean; readonly brows?: number; readonly beard?: boolean };
+  readonly face?: {
+    readonly eyes?: 'large' | 'soft' | 'narrow';
+    readonly blush?: boolean;
+    readonly smile?: boolean;
+    readonly brows?: number;
+    /** 眉を目に近づける（0〜1。大人の男の、低く太い眉） */
+    readonly browLow?: number;
+    /** ひげ（もみあげから頬・あごへ続く短いひげと口ひげ。色を省くと髪の色を暗くした色） */
+    readonly beard?: boolean;
+    readonly beardColor?: number;
+  };
   /** 袖をまくる（肘から先は肌。肘に折り返した袖） */
   readonly sleeves?: 'rolled';
   /**
@@ -863,6 +901,12 @@ export interface DollLook {
   readonly apron?: { readonly color: number; readonly length: 'knee' | 'ankle'; readonly bib?: boolean; readonly straps?: number; readonly tie?: boolean };
   /** 袖の無い胴着（前の開いた、腰までの上着） */
   readonly vest?: number;
+  /** 胴着の形（length は腰から下へ伸ばす長さ（体の高さの割合）、open は前の開き（0〜1）、thick は厚み） */
+  readonly vestShape?: { readonly length?: number; readonly open?: number; readonly thick?: number };
+  /** 腰の布の帯の形（width は帯の幅、tail は垂れる端の長さ（体の高さの割合）） */
+  readonly sashShape?: { readonly width?: number; readonly tail?: number };
+  /** 立った襟（前の開いたシャツの襟） */
+  readonly shirtCollar?: boolean;
   /** 腰に巻いた布の帯（前で結んで、端を垂らす） */
   readonly sash?: number;
   /** 首に巻いた布（前に三角を垂らす） */
