@@ -671,6 +671,7 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     brow: tone(look.hair.color).multiplyScalar(0.85),
     blush: tone(look.skin).lerp(tone(0xe08a80), 0.35),
     vCollar: tone(look.vCollar ?? look.shirt),
+    vest: tone(look.vest ?? look.shirt),
   };
   const legBoot = look.legs?.bootTop ?? -0.08;
   const legPantsEnd = look.legs?.pantsEnd ?? legBoot;
@@ -687,6 +688,14 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     // 肩より上は首の回りだけ肌（肩の上の盛り上がりは服の色。肩掛けの縁から覗いても肌の点に見えないように）
     if (head > 0.55 || (p.y > F.shTop + 0.005 * u && Math.hypot(p.x, p.z) < 0.075 * u * (look.body.neckWidth ?? 1))) return C.skin;
     if (hand > 0.5) return C.gloves;
+    // 長い胴着は肩の上まで覆う（胴着の筒の上の縁から首の付け根まで、肩の丸みを含めて胴着の色。腕と前の開きは除く）
+    if (look.vestShape?.length && look.vest !== undefined && p.y > F.shY + 0.0 * u) {
+      const arm = wOf(I.uaL, I.uaR, I.laL, I.laR) / tot;
+      const ang = Math.abs(Math.atan2(p.x, p.z));
+      const openTop = 0.5 + 0.22 * (look.vestShape.open ?? 0);
+      const neck = Math.hypot(p.x, p.z) < 0.085 * u * (look.body.neckWidth ?? 1);
+      if (arm < 0.55 && ang > openTop && !neck) return C.vest!;
+    }
     for (const a of arms) {
       if (Math.sign(p.x) !== a.sx) continue;
       const t = segT(p, a.el, a.wr);
@@ -967,10 +976,10 @@ function hairParts(look: DollLook, out: Builder, hc: THREE.Vector3, hh: number, 
       const mouth = ellipsoid(at(0, -0.39, 0.37), v(0.075 * hh, 0.026 * hh, 0.12 * hh));
       const cheekCut = ellipsoid(at(0, -0.12, 0.44), v(0.29 * hh, 0.23 * hh, 0.26 * hh));
       const beard = (x: number, y: number, z: number) => {
-        let d = body.dist(x, y, z) - 0.014 * hh;
-        // 上は、横ではもみあげの下まで、前ほど低く（頬を覆わず、口の周りとあごの線だけ）
-        d = smax(d, y - (hc.y - 0.1 * hh - 1.3 * Math.max(0, z - hc.z - 0.08 * hh)), 0.03 * hh);
-        d = smax(d, hc.y - 0.64 * hh - y, 0.03 * hh); // 下はあごの下まで（首は覆わない）
+        let d = body.dist(x, y, z) - 0.008 * hh;
+        // 上は、横ではもみあげの下まで、前ほど低く（頬を覆わず、口の周りとあごの線だけ。短く刈ったひげ）
+        d = smax(d, y - (hc.y - 0.16 * hh - 1.4 * Math.max(0, z - hc.z - 0.06 * hh)), 0.025 * hh);
+        d = smax(d, hc.y - 0.6 * hh - y, 0.02 * hh); // 下はあご先まで（あごの下・首は覆わない）
         d = smax(d, hc.z + 0.06 * hh - z, 0.05 * hh); // 耳から後ろは覆わない
         d = smax(d, -cheekCut(x, y, z), 0.04 * hh);
         return smax(d, -mouth(x, y, z), 0.01 * hh);
