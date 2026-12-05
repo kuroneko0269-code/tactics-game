@@ -534,7 +534,10 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
   ell(v(0, F.spineY, 0.002 * u), v(0.108 * u * lerp(WH, WC, 0.5) * (b.waist ?? 1), 0.13 * u, 0.076 * u * D * Math.sqrt(b.waist ?? 1)), 0.07 * u, along(v(0, F.hipY, 0), v(0, F.chestY, 0), I.hips, I.chest, 0.15, 0.85), I.spine);
   // 胸（肋骨。上が広く、前に少し張る）と、胸の筋肉の膨らみ
   ell(v(0, F.chestY + 0.015 * u, 0.006 * u), v(0.142 * u * WC, 0.14 * u, 0.09 * u * D), 0.06 * u, one(I.chest), I.chest);
-  for (const sx of [1, -1]) ell(v(sx * 0.062 * u * WC, F.chestY + 0.04 * u, 0.048 * u * D), v(0.068 * u, 0.05 * u, 0.042 * u * D), 0.035 * u, one(I.chest), I.chest);
+  // 胸の筋肉（pecs が小さいほど平らで横に広い。大人の男の厚い胸が、ふくらんだ胸に見えないように）
+  const pecs = b.pecs ?? 1;
+  for (const sx of [1, -1])
+    ell(v(sx * 0.062 * u * WC, F.chestY + 0.04 * u, 0.048 * u * D * lerp(0.82, 1, pecs)), v(0.068 * u * lerp(1.15, 1, pecs), 0.05 * u * lerp(1.2, 1, pecs), 0.042 * u * D * lerp(0.55, 1, pecs)), 0.035 * u, one(I.chest), I.chest);
   // 肩の線（鎖骨と僧帽筋。首の付け根から肩へ下がる）
   for (const [sx, sh] of [
     [1, J.shL],
@@ -693,7 +696,7 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
       const arm = wOf(I.uaL, I.uaR, I.laL, I.laR) / tot;
       const ang = Math.abs(Math.atan2(p.x, p.z));
       const openTop = 0.5 + 0.22 * (look.vestShape.open ?? 0);
-      const neck = Math.hypot(p.x, p.z) < 0.085 * u * (look.body.neckWidth ?? 1);
+      const neck = Math.hypot(p.x, p.z) < 0.044 * u * (look.body.neckWidth ?? 1);
       if (arm < 0.55 && ang > openTop && !neck) return C.vest!;
     }
     for (const a of arms) {
@@ -1563,7 +1566,7 @@ function clothes(look: DollLook, ctx: ClothCtx): void {
     const w = (look.sashShape?.width ?? 0.09) * u;
     const y0 = F.spineY + Math.max(0, w - 0.09 * u) * 0.4;
     band(ctx, y0, y0 - w, 0.02 * u, col);
-    knot(ctx, v(0.06 * u, y0 - w / 2, 0), col, (look.sashShape?.tail ?? 0.24) * u, w / (0.09 * u));
+    knot(ctx, v((look.sashShape?.knotX ?? 0.06) * u, y0 - w / 2, 0), col, (look.sashShape?.tail ?? 0.24) * u, w / (0.09 * u));
   }
   // ---- 立ち襟（前の開いたシャツの襟） ----
   if (look.shirtCollar) collar(ctx, F.shTop - 0.02 * u, F.shTop + 0.05 * u, 0.008 * u, 0.007 * u, C.shirt!, C.shirt!.clone().multiplyScalar(0.92), 0.55);
@@ -1615,16 +1618,18 @@ function knot(ctx: ClothCtx, at: THREE.Vector3, color: THREE.Color, len: number,
   const kz = front(at.x, at.y) + 0.03 * u;
   const f = new Field();
   const kc = v(at.x, at.y, kz);
-  f.add({ d: ellipsoid(kc, v(0.036 * u * scale, 0.03 * u * scale, 0.022 * u * scale)), k: 0.01 * u, c: kc, r: 0.04 * u * scale, bones: () => [[I.hips!, 1]], group: I.hips! });
+  const ks = scale > 1.1 ? scale * 1.3 : scale;
+  f.add({ d: ellipsoid(kc, v(0.036 * u * ks, 0.03 * u * ks, 0.024 * u * ks)), k: 0.01 * u, c: kc, r: 0.04 * u * scale, bones: () => [[I.hips!, 1]], group: I.hips! });
   // 垂れる端（2本の平たい棒。下ほど広い）
   for (const [dx, l] of [
     [-0.02, 1],
     [0.025, 0.8],
   ] as const) {
-    const a0 = v(at.x + dx * u, at.y - 0.02 * u, kz - 0.006 * u);
-    const b0 = v(at.x + dx * 1.6 * u, at.y - len * l, Math.max(front(at.x, at.y - len * l), kz - 0.01 * u) + 0.012 * u);
-    // 幅の広い帯は、端も広い布にする（細い棒に見えないように）
+    // 幅の広い帯は、端も広い布にし、2本を離して垂らす（細い棒や1枚の板に見えないように）
     const wide = scale > 1.1 ? 1.7 : 1;
+    const spread = scale > 1.1 ? 1.5 * scale : 1;
+    const a0 = v(at.x + dx * u * spread, at.y - 0.02 * u, kz - 0.006 * u);
+    const b0 = v(at.x + dx * 1.6 * u * spread * (wide > 1 ? 1.3 : 1), at.y - len * l, Math.max(front(at.x, at.y - len * l), kz - 0.01 * u) + 0.012 * u);
     const tail = roundCone(a0, b0, 0.016 * u * scale * wide, 0.022 * u * scale * wide);
     const flat = (x: number, y: number, z: number) => {
       // 平たく（前後に薄く）するため、z を2倍に伸ばして測る
@@ -1634,8 +1639,8 @@ function knot(ctx: ClothCtx, at: THREE.Vector3, color: THREE.Color, len: number,
     };
     f.add({ d: flat, k: 0.006 * u, c: a0.clone().lerp(b0, 0.5), r: len * l, bones: (p) => clothLegWeights(p, Math.min(1, (at.y - p.y) / (0.4 * u)), I, 0, 0.6), group: I.hips! });
   }
-  const min = v(at.x - 0.12 * u * scale, at.y - len - 0.05 * u, kz - 0.08 * u);
-  const max = v(at.x + 0.12 * u * scale, at.y + 0.06 * u * scale, kz + 0.08 * u);
+  const min = v(at.x - 0.16 * u * scale, at.y - len - 0.05 * u, kz - 0.08 * u);
+  const max = v(at.x + 0.16 * u * scale, at.y + 0.08 * u * scale, kz + 0.08 * u);
   const s = surfaceNets(f, min, max, 0.006 * Math.max(1, u));
   const base = ctx.out.count;
   const p = new THREE.Vector3();

@@ -342,7 +342,7 @@ const FATHER_DOLL: DollLook = {
     chest: 1.3,
     hips: 0.76,
     waist: 1.0,
-    depth: 1.28,
+    depth: 1.16,
     armLength: 1.04,
     armWidth: 1.75,
     legWidth: 1.3,
@@ -351,23 +351,24 @@ const FATHER_DOLL: DollLook = {
     squareShoulders: 1,
     neckWidth: 1.6,
     hand: 1.3,
+    pecs: 0,
     jaw: 1,
     armOut: 0.12,
   },
   skin: 0xd9ab8c,
   hair: { style: 'father', color: 0x8a8480 },
   eye: 0x3a3230,
-  face: { eyes: 'narrow', brows: 2.2, browLow: 1, beard: true, beardColor: 0x6e6862 },
+  face: { eyes: 'narrow', brows: 2.2, browLow: 1, beard: true, beardColor: 0x7a746f },
   shirt: 0xd6ccb8,
   pants: 0x5a4e46,
   boots: 0x6e5a4e,
   sleeves: 'rolled',
   // 膝の下から足首の上まで巻き布
   legs: { pantsEnd: 0.14, bootTop: 0.86, wraps: 0x6a5648 },
-  vest: 0x6a4a3a,
-  vestShape: { length: 0.22, open: 1, thick: 0.018 },
+  vest: 0x7a5a48,
+  vestShape: { length: 0.22, open: 0.3, thick: 0.018 },
   sash: 0x5a5550,
-  sashShape: { width: 0.12, tail: 0.42 },
+  sashShape: { width: 0.12, tail: 0.42, knotX: -0.07 },
   // 前の開いた立ち襟
   shirtCollar: true,
   tunic: true,
@@ -845,6 +846,8 @@ export interface DollBody {
   readonly legWidth?: number;
   /** 手と足の大きさ */
   readonly hand?: number;
+  /** 胸の筋肉の膨らみ（1 がふつう。0 で平ら。大人の男の胸を平らで広く） */
+  readonly pecs?: number;
   /** 腕を体から離す角度（ラジアン。0 がふつう。胴の太い人や、厚い服を重ねた人で、手が服に埋まらないように） */
   readonly armOut?: number;
   readonly foot?: number;
@@ -904,7 +907,7 @@ export interface DollLook {
   /** 胴着の形（length は腰から下へ伸ばす長さ（体の高さの割合）、open は前の開き（0〜1）、thick は厚み） */
   readonly vestShape?: { readonly length?: number; readonly open?: number; readonly thick?: number };
   /** 腰の布の帯の形（width は帯の幅、tail は垂れる端の長さ（体の高さの割合）） */
-  readonly sashShape?: { readonly width?: number; readonly tail?: number };
+  readonly sashShape?: { readonly width?: number; readonly tail?: number; /** 結び目の横の位置（体の高さの割合。+ が左） */ readonly knotX?: number };
   /** 立った襟（前の開いたシャツの襟） */
   readonly shirtCollar?: boolean;
   /** 腰に巻いた布の帯（前で結んで、端を垂らす） */
