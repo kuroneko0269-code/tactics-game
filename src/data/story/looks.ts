@@ -348,7 +348,7 @@ const FATHER_DOLL: DollLook = {
     legWidth: 1.3,
     trousers: 1.55,
     shoulders: 1.42,
-    squareShoulders: 1,
+    squareShoulders: 0,
     neckWidth: 1.6,
     hand: 1.3,
     pecs: 0,

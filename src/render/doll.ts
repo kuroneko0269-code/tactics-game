@@ -691,13 +691,13 @@ export function buildDoll(look: DollLook, rig: THREE.Object3D, bones: readonly T
     // 肩より上は首の回りだけ肌（肩の上の盛り上がりは服の色。肩掛けの縁から覗いても肌の点に見えないように）
     if (head > 0.55 || (p.y > F.shTop + 0.005 * u && Math.hypot(p.x, p.z) < 0.075 * u * (look.body.neckWidth ?? 1))) return C.skin;
     if (hand > 0.5) return C.gloves;
-    // 長い胴着は肩の上まで覆う（胴着の筒の上の縁から首の付け根まで、肩の丸みを含めて胴着の色。腕と前の開きは除く）
+    // 長い胴着は肩の上まで覆う（胴着の筒の上の縁から首の付け根まで胴着の色。肩の丸み（腕の付け根）はシャツのまま。肩当てのように見えないように）
     if (look.vestShape?.length && look.vest !== undefined && p.y > F.shY + 0.0 * u) {
       const arm = wOf(I.uaL, I.uaR, I.laL, I.laR) / tot;
       const ang = Math.abs(Math.atan2(p.x, p.z));
       const openTop = 0.5 + 0.22 * (look.vestShape.open ?? 0);
       const neck = Math.hypot(p.x, p.z) < 0.044 * u * (look.body.neckWidth ?? 1);
-      if (arm < 0.55 && ang > openTop && !neck) return C.vest!;
+      if (arm < 0.2 && ang > openTop && !neck) return C.vest!;
     }
     for (const a of arms) {
       if (Math.sign(p.x) !== a.sx) continue;
